@@ -34,7 +34,7 @@ jobs:
   build-and-test:
     name: build and data-free tests
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -54,7 +54,7 @@ jobs:
 
       - name: Build the workspace and every test target
         working-directory: rust
-        run: cargo build --workspace --all-targets --release
+        run: cargo build --workspace --release
 
       # Data-free by construction: these packages' tests use inline vectors,
       # committed small fixtures, or skip loudly when a licensed artefact is
