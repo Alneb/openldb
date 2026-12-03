@@ -1,0 +1,25 @@
+[package]
+name = "ldb-openldb"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "The SDF0 container and the open `openldb/1` dataset that replaces it."
+
+[dev-dependencies]
+sha1.workspace = true
+sha2.workspace = true
+
+[dependencies]
+ldb-hex.workspace = true
+# The SDF0 trailer-signature verifier (ldb_net::signature) -- load_sdf's
+# parity gate with makemkvcon's loader (FUN_00831340/FUN_008308e0).
+ldb-net.workspace = true
+aes.workspace = true
+cbc.workspace = true
+sha1.workspace = true
+sha2.workspace = true
+flate2.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

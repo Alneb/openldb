@@ -1,0 +1,16 @@
+[package]
+name = "ldb-evm1"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "The evm1 host ABI: MakeMKV's ARM Thumb-2 record VM, driven on Unicorn."
+
+[dev-dependencies]
+ldb-openldb.workspace = true
+serde_json.workspace = true
+
+[dependencies]
+unicorn-engine.workspace = true
+thiserror.workspace = true
+ldb-scsi.workspace = true

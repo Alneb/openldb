@@ -1,0 +1,14 @@
+[package]
+name = "ldb-scsi"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "SCSI passthrough (Linux SG_IO) and the drive backends the records run against."
+
+[dependencies]
+ldb-hex.workspace = true
+libc.workspace = true
+thiserror.workspace = true
+serde.workspace = true
+serde_json.workspace = true

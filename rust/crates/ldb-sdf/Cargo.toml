@@ -1,0 +1,23 @@
+[package]
+name = "ldb-sdf"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Build and verify the open openldb dataset from the closed SDF0 container."
+
+[dependencies]
+ldb-hex.workspace = true
+ldb-scsi.workspace = true
+ldb-openldb.workspace = true
+ldb-evm1.workspace = true
+ldb-libredrive.workspace = true
+sha1.workspace = true
+sha2.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+regex.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+libc.workspace = true

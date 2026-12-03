@@ -1,0 +1,15 @@
+[package]
+name = "ldb-ec"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "The 160-bit AACS elliptic curve, and ECDSA over it."
+
+[dependencies]
+# No curve crate carries this one, so the arithmetic is plain bigint modular
+# work. It is not performance-critical: a handful of point multiplications per
+# disc, not per sector.
+num-bigint = "0.4"
+num-traits = "0.2"
+sha1.workspace = true

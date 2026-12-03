@@ -1,0 +1,18 @@
+[package]
+name = "ldb-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "What every ldb binary shares: drive resolution, the readiness gate, exit codes."
+
+[dependencies]
+ldb-scsi.workspace = true
+ldb-libredrive.workspace = true
+ldb-openldb.workspace = true
+# For the licensed route: REPORT KEY with the host certificate. The shared
+# `volume_id` module asks it before falling back to the vendor peek.
+ldb-aacs.workspace = true
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true

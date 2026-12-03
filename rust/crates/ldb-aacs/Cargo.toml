@@ -1,0 +1,28 @@
+[package]
+name = "ldb-aacs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "AACS: MKB processing, the key ladder, and the keydb catalogue."
+
+[dev-dependencies]
+aes.workspace = true
+cbc.workspace = true
+# Only the content-layer fixture needs it: the committed plaintext and
+# ciphertext are pinned by SHA-256 so a regenerated fixture is a named
+# failure rather than a silent change of what the tests measure.
+sha2.workspace = true
+
+[dependencies]
+ldb-hex.workspace = true
+ldb-ec.workspace = true
+ldb-scsi.workspace = true
+ldb-mmc.workspace = true
+aes.workspace = true
+cbc.workspace = true
+flate2.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+num-bigint = "0.4"

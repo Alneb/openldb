@@ -1,0 +1,49 @@
+{
+  "format": {
+    "id": "openldb/1",
+    "file": "sealed",
+    "mutability": "frozen",
+    "what": "The complete sdf.bin record table, carrying verbatim ciphertext for every record whose plaintext requires the physical drive to answer for itself. Nothing here is ours to improve -- it is a transcription.",
+    "how_to_open_one": [
+      "obtain the record's 16-byte AES key (see openldb-drives.json, or derive it from the drive with the seed rules in core)",
+      "plaintext = AES-128-CBC-decrypt(key, IV, ciphertext)",
+      "assert SHA1(plaintext)[0:8] == checksum",
+      "payload = unpack(plaintext) per core.container.unpack"
+    ],
+    "companions": [
+      "openldb-core.json",
+      "openldb-drives.json"
+    ]
+  },
+  "provenance": {
+    "source": "@@COMPUTED@@",
+    "source_sha256": "@@COMPUTED@@",
+    "sdf_version": "@@COMPUTED@@",
+    "records": "@@COMPUTED@@",
+    "sealed_records": "@@COMPUTED@@",
+    "open_records": "@@COMPUTED@@",
+    "open_records_note": "the type-4 preset dictionaries need no drive to open, so their readable plaintext lives in core; their ciphertext is still here because this file is the COMPLETE transcription",
+    "byte_complete": true,
+    "byte_complete_note": "@@COMPUTED@@"
+  },
+  "container_header": {
+    "raw": "@@COMPUTED@@",
+    "note": "the container's first 16 bytes verbatim: magic, version, record count, flags|span. Kept raw so a rebuild is exact rather than reconstructed from parsed fields."
+  },
+  "root_descriptor": {
+    "raw": "@@COMPUTED@@",
+    "ciphertext": "@@COMPUTED@@",
+    "class": "@@COMPUTED@@",
+    "offset_units": "@@COMPUTED@@",
+    "length_units": "@@COMPUTED@@",
+    "length_bytes": "@@COMPUTED@@",
+    "checksum": "@@COMPUTED@@",
+    "note": "lives in the container header at +0x10, not in the record table; its AES key is 16 zero bytes",
+    "plaintext_in": "openldb-core.json :: root_index.image"
+  },
+  "trailer": {
+    "note": "bytes past the last blob; a signature over the container, unaccounted for by any record and never parsed by us",
+    "data": "@@COMPUTED@@"
+  },
+  "records": "@@COMPUTED@@"
+}

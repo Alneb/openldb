@@ -1,0 +1,29 @@
+[package]
+name = "ldb-aacs-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "ldb-aacs: the key ladder, the keystore, and the community catalogue."
+
+
+[dependencies]
+ldb-cli.workspace = true
+ldb-scsi.workspace = true
+ldb-mmc.workspace = true
+ldb-udf.workspace = true
+ldb-aacs.workspace = true
+ldb-keystore.workspace = true
+ldb-disc.workspace = true
+ldb-openldb.workspace = true
+ldb-ensure.workspace = true
+ldb-libredrive.workspace = true
+clap.workspace = true
+serde_json.workspace = true
+sha1.workspace = true
+ldb-hex.workspace = true
+
+# Library only. The single entry point is `openldb`; this crate holds the
+# command declarations and the dispatch it nests.
+[lib]
+path = "src/lib.rs"

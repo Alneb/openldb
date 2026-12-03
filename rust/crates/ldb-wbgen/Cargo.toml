@@ -1,0 +1,9 @@
+[package]
+name = "ldb-wbgen"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Regenerate ldb-wb's ANF-reduced whitebox lookup tables from a shipped makemkvcon: ELF-asserted bank extraction, live-cube Mobius reduction, exhaustive round-trip, byte-identical tables.rs emission. No Python, no captures, no key material."
+
+[dependencies]

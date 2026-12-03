@@ -1,0 +1,26 @@
+[package]
+name = "ldb-hkd"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+# The static HKD decryptor. Parses MakeMKV's ~/.MakeMKV/_private_data.tar key
+# cache and recovers everything that is statically recoverable from the file
+# itself -- the CLEAR type-0x02 CPS unit keys (195 of which the public keydb.cfg
+# lacks) and the type-0x80/0x83 blobs -- and archives the PROTECTED records
+# (their plaintext lives only inside MakeMKV's obfuscated key engine, which
+# decodes foreign records with a warm core, so it
+# is paired in from the AACS ladder, never guessed).
+
+[dependencies]
+ldb-hex.workspace = true
+ldb-aacs = { workspace = true }
+thiserror = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha1 = { workspace = true }
+
+[dev-dependencies]
+aes.workspace = true
+cbc.workspace = true

@@ -1,0 +1,15 @@
+[package]
+name = "ldb-keydump-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "ldb-keydump: a wrapper that runs a makemkvcon given as an argument under a tiny ptrace tracer and prints the recovered VUKs on stdout, one per line. No gdb, no options."
+
+[[bin]]
+name = "ldb-keydump"
+path = "src/main.rs"
+
+[dependencies]
+ldb-hex.workspace = true
+ldb-keydump.workspace = true

@@ -1,0 +1,22 @@
+[package]
+name = "ldb-bdplus"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "BD+: the DLX security VM a disc ships its own protection code for."
+
+[dependencies]
+# TRAP_Aes is AES-128 in ECB, a block at a time.
+aes.workspace = true
+# TRAP_PrivateKey signs on libbdplus's OWN 160-bit curve (`Curve::bdplus`),
+# NOT the AACS drive-auth curve the crate also carries; both live in `ldb-ec`.
+ldb-ec.workspace = true
+# TRAP_Sha and the message hash: SHA-1 with EXPOSED state lives in this
+# crate (sha1.rs); the workspace `sha1` stays the cross-check.
+sha1.workspace = true
+# `TRAP_PrivateKey` needs big integers for the ECDSA scalar math; `ldb-ec`
+# takes and returns them.
+num-bigint = "0.4"
+serde.workspace = true
+thiserror.workspace = true

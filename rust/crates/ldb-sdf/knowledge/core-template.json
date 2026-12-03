@@ -1,0 +1,1072 @@
+{
+  "format": {
+    "id": "openldb/1",
+    "file": "core",
+    "mutability": "frozen",
+    "what": "Invariant, decrypted, drive-independent knowledge: the container format, the root index, the compression dictionaries, the evm1 contract, and the host behaviour that sdf.bin does not contain.",
+    "encoding": {
+      "binary": "lowercase hex",
+      "inline_max_bytes": 48,
+      "block_form": {
+        "length": "int",
+        "sha1": "hex",
+        "hex": "lines of 32 bytes"
+      }
+    },
+    "companions": [
+      "openldb-sealed.json",
+      "openldb-drives.json"
+    ]
+  },
+  "attribution": {
+    "what_this_is": "An independent, clean-room-documented description of a third-party data format, produced for interoperability and study. OpenLDB is not affiliated with, endorsed by, or derived from any source release of MakeMKV.",
+    "why_the_names_stay": "Every reference to MakeMKV, makemkvcon and sdf.bin in this dataset is a CITATION, not branding: it names the artefact a claim was read out of, down to the byte address (see makemkvcon_addresses). Removing those names would not de-brand the file, it would make it unciteable -- and an unverifiable description of a format is worth less than no description at all.",
+    "third_party_notices": "The microcode blobs carried in openldb-drives.json are MakeMKV's own code and contain MakeMKV's copyright notice verbatim, inside the payload. They are transcribed unmodified and must stay that way: the drive receives those exact bytes, they are what the capture is checked against, and the notice is not ours to strip.",
+    "our_contribution": "the analysis, the schema, the tools and the documentation in this repository"
+  },
+  "provenance": {
+    "source": "@@COMPUTED@@",
+    "source_sha256": "@@COMPUTED@@",
+    "source_bytes": "@@COMPUTED@@",
+    "sdf_version": "@@COMPUTED@@",
+    "record_count": "@@COMPUTED@@",
+    "record_key_histogram": "@@COMPUTED@@",
+    "record_key_histogram_note": "class 0x00f is the root DESCRIPTOR in the header at +0x10, not a row of the record table",
+    "upstream": "www.makemkv.com/download/sdf.dat.gz (gzip of this file)",
+    "cached_as": "~/.MakeMKV/fw/sdf.bin"
+  },
+  "sources": {
+    "rule": "Every factual section carries `source_kind`: HOW the claim was obtained. A section without one is a bug, and test_openldb.py fails on it. This file is TECHNICAL -- what the format is, what each value means, and how each claim was established -- and deliberately carries no project narrative (goals, session history, task lists). That is documentation about the work rather than about the format, and it lives in docs/libredrive/OPENLDB-PROVENANCE.md.",
+    "kinds": {
+      "static": "read out of makemkvcon's own code (Ghidra decompilation or disassembly). Says what happens IN GENERAL. Cite an address in makemkvcon_addresses.",
+      "capture": "observed crossing the SCSI bus, via capture-kit/sgio-trace.c under LD_PRELOAD, on a named physical drive. Says what happened ONCE, and is the ground truth everything is checked against.",
+      "derived": "computed offline by our own tools from bytes already in this dataset -- e.g. by running a record's evm1 program under the emulator. Reproducible: re-run the named tool.",
+      "inference": "our reading of the evidence, NOT established fact. Always labelled as such, never presented as measurement."
+    }
+  },
+  "makemkvcon_addresses": {
+    "record_runner_and_services": {
+      "note": "FUN_0068cb30 is the generic 'run a record' runner -- it checks the container magic with `cmp DWORD PTR [r8],0x30464453` (\"SDF0\") -- and it installs the host-services table every record is given. See host_behaviour.host_services_table.",
+      "0x68CB30": "FUN_0068cb30 entry (push rbp/r15/r14/r13/r12/rbx)",
+      "0x68CB69": "test r15,r15 -- the front-door name argument",
+      "0x68CB6C": "mov eax,0x4038E8 -- .rodata \"\", used when the name is NULL",
+      "0x68CB71": "cmovne rax,r15 -- so a NULL name becomes the empty string",
+      "0x68CC81-0x68CCB2": "builds the six-word services table on the stack",
+      "0x68CCC6-0x68CCFD": "copies it into the codegen context at +0x1B0..+0x1D8",
+      "0x831D60": "CB11 item_stat",
+      "0x831DE0": "CB12 item_read",
+      "0x831E20": "CB13 item_write",
+      "0x831E60": "CB14 item_create",
+      "0x8322F0": "CB15 item_resize",
+      "0x675986": "an all-NULL constructor (zeroes 0x1B8..0x1D8) -- real, but not the path that runs a drive record",
+      "0x6B6F8D": "mov esi,0x20BCA4 -> .rodata \"auto\"",
+      "0x6C548D": "mov esi,0x20E1D5 -> .rodata \"id\"",
+      "0x6B6D0A": "mov esi,0x0 -> NULL, i.e. the empty name",
+      "0x6C53D1": "mov esi,0x0 -> NULL, i.e. the empty name"
+    },
+    "record_274_vm": {
+      "note": "VM addresses inside the LG BU40N drive record (image base 0x8000), disassembled with python/libredrive/evm_disasm.py. These are the enable program's own decision points.",
+      "0x083D8": "ldr r3,[sp,#0x10] -- the BYTES TRANSFERRED word the host wrote",
+      "0x083DA": "cmp r3,r4 -- against the 1888 the program asked us to send",
+      "0x083DC": "bne 0x83F6 -- taken when they differ",
+      "0x083DE-0x083EA": "the equal path: issue the next CDB, `3c 01 45`",
+      "0x08400": "ldr r0,=0xFF127000 -- the not-equal path's failure code",
+      "0x08406": "cmp r3,#2 -- the SCSI STATUS word against CHECK CONDITION",
+      "0x09A4C": "CDB literal `3c 01 44 11 ab 1c ...` (the tag-0x0055 peek)",
+      "0x09A56": "CDB literal `3c 01 44 10 e2 91 ...` (the Volume ID peek)",
+      "0x09A98": "CDB literal `3c 01 45 00 00 00 00 00 04 00`",
+      "0x09AA2": "CDB literal `3b 06 00 00 00 00 00 07 60 00` (the enable)",
+      "0x09AAC": "CDB literal `3c 01 44 00 00 00 00 00 40 00` (the status read)"
+    },
+    "note": "makemkvcon 1.17.6 x86-64, from the AppImage at offset 189632. Non-PIE: objdump vaddrs are runtime addresses.",
+    "container": {
+      "0x830E50": "the blob pipeline (decrypt, checksum, unpack)",
+      "0x8305D1": "record table stride: add rcx,0x30 -> 48-byte entries",
+      "0x8305D5": "record table loop bound (record_count at +0x08)",
+      "0x8305FD": "the 10-bit lookup key: ((rec[0] & 3) << 8) | rec[1]",
+      "0x830F0B": "the SHA-1 checksum check; failure is error 0x8A100182",
+      "0x831740": "AES-128-CBC decrypt",
+      "0x8311C0": "name -> tag / keymask (the 0x00 / 0x01 domain separator)",
+      "0x8312CD": "unwrap the record's AES key",
+      "0x830756": "seed -> tag / keymask (the separator overwrites seed[1])",
+      "0x830FF7": "preset-dictionary lookup by synthetic name",
+      "0x8310B5": "the dictionary filter (cmp esi,0x400 -- key already <<8)",
+      "0x6BB2AD": "the 'SDF.bin version' string, which fixed the endianness"
+    },
+    "evm1_engine": {
+      "0x82F050": "the 18-way host-call dispatcher",
+      "0x832870": "the built-in ops",
+      "0x834316": "hostcall index base 0x4000",
+      "0x8304FD": "the name-salt call, codegen_get(0x400)",
+      "0x82F674": "host call 6 (SCSI_EXEC): the indirect call *(ctx+0x00) that runs the transaction -- drive at ctx+0x08, request block at ctx+0x108, response block at ctx+0x140",
+      "0x82F677": "the instruction after that call, where the response block at ctx+0x140 is read back"
+    },
+    "record_1012_vm": {
+      "note": "addresses INSIDE the record's own evm1 image, not the binary",
+      "0x879E-0x8896": "the mask splice: request a key, XOR it in at +512",
+      "0x8F28": "the CODEGEN_SUB wrapper; refuses if host ABI version < 2",
+      "0x9F18": "the 24-byte key request constant (20-byte tag || u32le 2)",
+      "0x88D0-0x88DC": "the literal pool holding the fallback key K",
+      "0xAD48": "where the wrapper caches the host ABI version",
+      "0xA0F8": "the 1248-byte enable microcode blob",
+      "0xA5D8": "the 1904-byte VID-loader blob"
+    },
+    "root_index_vm": {
+      "note": "addresses inside the ROOT INDEX's evm1 image",
+      "0x91E0": "the selector dispatch table",
+      "0x87A5": "selector 8: the nine-instruction key-service stub"
+    }
+  },
+  "container": {
+    "source_kind": "static",
+    "name": "SDF0",
+    "endianness": "big",
+    "unit_bytes": 16,
+    "note": "The container `sdf.bin` ships as `sdf.dat.gz` from www.makemkv.com/download/ and is cached at ~/.MakeMKV/fw/sdf.bin. Everything in this section is what you need to re-open one; the open format does not require it, but being able to check our transcription against the original is the whole audit trail.",
+    "header": [
+      {
+        "offset": 0,
+        "size": 4,
+        "name": "magic",
+        "value": "SDF0"
+      },
+      {
+        "offset": 4,
+        "size": 4,
+        "name": "version",
+        "type": "u32be"
+      },
+      {
+        "offset": 8,
+        "size": 4,
+        "name": "record_count",
+        "type": "u32be"
+      },
+      {
+        "offset": 12,
+        "size": 4,
+        "name": "flags_and_span",
+        "type": "u32be",
+        "note": "high byte = flags (observed 0x80); low 24 bits = span in units"
+      },
+      {
+        "offset": 16,
+        "size": 16,
+        "name": "root_descriptor",
+        "note": "same shape as a record's first 16 bytes; key 0x00f"
+      },
+      {
+        "offset": 32,
+        "size": "48 * record_count",
+        "name": "record_table"
+      }
+    ],
+    "record_entry": [
+      {
+        "offset": 0,
+        "size": 1,
+        "name": "reserved",
+        "note": "only bits 0-1 are read; they are the key's high bits"
+      },
+      {
+        "offset": 1,
+        "size": 1,
+        "name": "type"
+      },
+      {
+        "offset": 2,
+        "size": 3,
+        "name": "offset_units",
+        "type": "u24be"
+      },
+      {
+        "offset": 5,
+        "size": 3,
+        "name": "length_units",
+        "type": "u24be"
+      },
+      {
+        "offset": 8,
+        "size": 8,
+        "name": "checksum",
+        "note": "SHA1(plaintext)[0:8]"
+      },
+      {
+        "offset": 16,
+        "size": 16,
+        "name": "tag",
+        "note": "SHA1(0x00 || name)[0:16]"
+      },
+      {
+        "offset": 32,
+        "size": 16,
+        "name": "wrapped_key",
+        "note": "AES-128-CBC(SHA1(0x01 || name)[0:16], IV) of the record's AES key"
+      }
+    ],
+    "lookup_key": "((reserved & 3) << 8) | type",
+    "iv": "@@COMPUTED@@",
+    "iv_note": "fixed for the whole container; the same IV decrypts every blob",
+    "root_key": "@@COMPUTED@@",
+    "root_key_note": "the root index's AES key is 16 zero bytes",
+    "pipeline": [
+      "ciphertext = file[offset_units*16 : (offset_units+length_units)*16]",
+      "plaintext  = AES-128-CBC-decrypt(record_key, IV, ciphertext)",
+      "assert SHA1(plaintext)[0:8] == checksum   # a wrong key is caught HERE, with error 0x8A100182 -- not later, as garbage",
+      "payload    = unpack(plaintext)"
+    ],
+    "unpack": {
+      "marker_byte_0": {
+        "<0xFE": "raw: the plaintext is the payload",
+        "0xFE": "raw deflate (windowBits -15) of plaintext[6:] against the preset dictionary named by u16be at plaintext[4:6]",
+        "0xFF": "zlib of plaintext[4:]"
+      }
+    },
+    "addressing": {
+      "by_name": [
+        "buf = bytearray(name); buf[0] = 0; tag = SHA1(buf)[0:16]",
+        "buf[0] = 1; keymask = SHA1(buf)[0:16]",
+        "record = the record with this lookup key whose tag matches",
+        "record_key = AES-128-CBC-decrypt(keymask, IV, wrapped_key)"
+      ],
+      "by_seed": [
+        "a seed is [u16be payload_len][payload]",
+        "buf = bytearray(seed); buf[1] = 0; tag = SHA1(buf[1:])[0:16]",
+        "buf[1] = 1; keymask = SHA1(buf[1:])[0:16]",
+        "note: the domain separator OVERWRITES the seed's low length byte"
+      ],
+      "by_salt": [
+        "name = SHA1(user_name)[0:16] || autodetect_string",
+        "user_name is one of core.container.addressing.user_names (sdftool uses 'auto')",
+        "then exactly as by_name",
+        "ON A MISS the engine strips the buffer back to the previous ':' and retries, so a drive matches by the LONGEST prefix of its autodetect string that has a record -- which is how one container serves many models and firmwares",
+        "this is the path that reaches the type-3 drive tool"
+      ],
+      "dictionary": "a preset dictionary is addressed by the synthetic name 00 da 00 00 00 00 <dict_id u16be> run through by_name",
+      "user_names": "@@COMPUTED@@",
+      "user_names_note": "CANDIDATES, not a proven set: `auto` is the one sdftool uses; the rest are plausible built-ins we try so an unseen container degrades gracefully rather than silently missing a record."
+    }
+  },
+  "record_classes": {
+    "0x001": {
+      "name": "drive-info (public identity)",
+      "sealed": true,
+      "how_to_open": "name = 0x60 0x2B <flags> || vendor || product || revision || date || firmware_info -- all public INQUIRY data, so a stored identity profile is enough; no drive needs to be present."
+    },
+    "0x002": {
+      "name": "drive-info (needs feature 0x010C)",
+      "sealed": true,
+      "how_to_open": "as type 1, but the name additionally folds in the GET CONFIGURATION feature 0x010C response, which is not part of INQUIRY. Not yet reproduced (MediaTek branch)."
+    },
+    "0x003": {
+      "name": "drive tool",
+      "sealed": true,
+      "how_to_open": "an evm1 program for the drive platform, addressed NOT by a seed but straight from the name salt: name = SHA1('auto')[0:16] || autodetect_string, with the ':' prefix fallback. For the Pioneer BDR-UD04 the winning prefix is just 'pioneer'. The type-3 SEED program codegen_get(0x102) returns an EMPTY seed, which is not a failure -- type 3 simply does not use the seed path."
+    },
+    "0x004": {
+      "name": "zlib preset dictionary",
+      "sealed": false,
+      "how_to_open": "addressed by a constant synthetic name, so it opens with no drive at all -- these live decrypted in openldb-core.json and are NOT in openldb-sealed.json."
+    },
+    "0x005": {
+      "name": "LibreDrive unlock record",
+      "sealed": true,
+      "how_to_open": "name = \"<readbuf-F1 banner>\" || date || 164 bytes read out of the drive's own microcode window, i.e. bound to the running firmware. Recoverable only from the live drive; not guessable offline."
+    },
+    "0x00f": {
+      "name": "root index",
+      "sealed": false,
+      "how_to_open": "AES key is 16 zero bytes; lives decrypted in core."
+    }
+  },
+  "safety_partition": {
+    "read_only_types": "@@COMPUTED@@",
+    "drive_writing_types": "@@COMPUTED@@",
+    "why": "The type-5 SEED program statically contains a vendor WRITE BUFFER beside its microcode-window read. On the Pioneer that branch is measurably not taken, but 'not taken on one drive' is not 'cannot happen', so type 5 stays opt-in: default-deny on a branch we cannot prove is never reached."
+  },
+  "root_index": {
+    "encoding_in_container": "@@COMPUTED@@",
+    "length": "@@COMPUTED@@",
+    "directory": "@@COMPUTED@@",
+    "code_sections": "@@COMPUTED@@",
+    "image": "@@COMPUTED@@"
+  },
+  "dictionaries": "@@COMPUTED@@",
+  "evm1": {
+    "source_kind": "static",
+    "summary": "Records are not data structures, they are *programs*: ARM Thumb-2 images run by a small VM inside makemkvcon. Opening a record therefore only gets you the program; using it needs the host side of the contract, which is what this section is.",
+    "image_magic": "evm1",
+    "architecture": "ARM Thumb-2, little-endian, no MMU, flat address space",
+    "abi_version": 2,
+    "abi_version_note": "host call VERSION returns 0xFA000002. Records check this: record #1012's CODEGEN_SUB wrapper refuses to call at all when the reported version is < 2.",
+    "calling_convention": "The VM has no syscall instruction. Host services are reached by BRANCHING into a magic window at 0xFFFF0000 that contains no code: the emulator hooks fetches there and dispatches on the target address. target = 0xFFFF0000 + 2*op            -> built-in op\ntarget = 0xFFFF0000 + 0x8000 + 2*call -> host call",
+    "magic_window": {
+      "base": "0xFFFF0000",
+      "builtin_target": "base + 2 * op",
+      "hostcall_target": "base + 0x8000 + 2 * call",
+      "hostcall_idx_base": "0x4000",
+      "hostcall_idx_note": "an index >= this in the dispatcher table means host call (index - 0x4000)",
+      "status_hostcall": "0xC0000000",
+      "status_hostcall_note": "+ the call number, when dispatch refuses",
+      "example": "`bl #0xffff8008` is host call 4 (CDB_SET): 0xFFFF0000 + 0x8000 + 2*4"
+    },
+    "entry_points": "A record is a TLV container; every TLV whose ident has 0x0800 in its high half and whose section begins with u32be 1 is a directly callable entry point, named by ident & 0xFFFF.",
+    "return_convention": "codegen_get returns >= 0 (the number of bytes produced) on success, and a negative error code otherwise; those codes are quoted as unsigned 0x8xxxxxxx / 0xFFxxxxxx values everywhere.",
+    "host_calls": [
+      {
+        "n": 0,
+        "name": "VERSION",
+        "sig": "() -> r0 = 0xFA000002"
+      },
+      {
+        "n": 1,
+        "name": "INPUT_READ",
+        "sig": "(r0=dst, r1=offset, r2=len) -> copied"
+      },
+      {
+        "n": 2,
+        "name": "INPUT_SKIP",
+        "sig": "(r0=len) -> skipped"
+      },
+      {
+        "n": 3,
+        "name": "OUTPUT_WRITE",
+        "sig": "(r0=src, r1=len) -> written"
+      },
+      {
+        "n": 4,
+        "name": "CDB_SET",
+        "sig": "(r0=len<=16, r1=src, r2=timeout)"
+      },
+      {
+        "n": 5,
+        "name": "DMA_SET",
+        "sig": "(r0=0 -> to-drive else from-drive, r1=vaddr, r2=len)"
+      },
+      {
+        "n": 6,
+        "name": "SCSI_EXEC",
+        "sig": "(r0=addr of a 12-byte result block) -> ret",
+        "note": "this is the only call that touches the drive"
+      },
+      {
+        "n": 7,
+        "name": "SENSE_READ",
+        "sig": "(r0=dst, r1=len) -> copied"
+      },
+      {
+        "n": 8,
+        "name": "LOG_STR",
+        "sig": "(r0=str, r1=len)"
+      },
+      {
+        "n": 9,
+        "name": "CB_09",
+        "sig": "host callback slot ctx+0x1A0"
+      },
+      {
+        "n": 10,
+        "name": "CB_0A",
+        "sig": "host callback slot ctx+0x1A8"
+      },
+      {
+        "n": 11,
+        "name": "CB_0B",
+        "sig": "host callback slot ctx+0x1B8"
+      },
+      {
+        "n": 12,
+        "name": "CB_0C",
+        "sig": "host callback slot ctx+0x1C0"
+      },
+      {
+        "n": 13,
+        "name": "CB_0D",
+        "sig": "host callback slot ctx+0x1C8"
+      },
+      {
+        "n": 14,
+        "name": "CB_0E",
+        "sig": "host callback slot ctx+0x1D0"
+      },
+      {
+        "n": 15,
+        "name": "CB_0F",
+        "sig": "host callback slot ctx+0x1D8"
+      },
+      {
+        "n": 16,
+        "name": "CODEGEN_SUB",
+        "sig": "(r0=ident, r1=in, r2=in_len, r3=out, [sp]=out_cap) -> produced",
+        "note": "recursive codegen_get on the parent (identification) context: this is how a record asks the ROOT INDEX a question while it runs."
+      },
+      {
+        "n": 17,
+        "name": "SLEEP_US",
+        "sig": "(r0=microseconds)"
+      }
+    ],
+    "builtins": [
+      {
+        "n": 0,
+        "name": "ABORT"
+      },
+      {
+        "n": 1,
+        "name": "HALT"
+      },
+      {
+        "n": 2,
+        "name": "CLEAR_R0R1"
+      },
+      {
+        "n": 127,
+        "name": "NOP"
+      },
+      {
+        "n": 128,
+        "name": "MEMSET"
+      },
+      {
+        "n": 129,
+        "name": "MEMCPY"
+      },
+      {
+        "n": 130,
+        "name": "MEMMOVE"
+      },
+      {
+        "n": 131,
+        "name": "MEMCMP"
+      },
+      {
+        "n": 256,
+        "name": "SDIV"
+      },
+      {
+        "n": 257,
+        "name": "UDIV"
+      },
+      {
+        "n": 258,
+        "name": "UMUL64"
+      },
+      {
+        "n": 259,
+        "name": "UDIVMOD64"
+      }
+    ],
+    "sentinels": {
+      "0x8FBABABA": "root key service: no such key (it always answers this)",
+      "0xFABABE13": "host: this VM has no sub-context at all",
+      "0xFF04F006": "identification failed: no drive answered",
+      "0xFF02F007": "this entry needs the drive to be in LibreDrive mode",
+      "0xFF29B002": "root selector 8: unknown arg_a",
+      "0xFFFFFFDA": "-38: the host callback slot for this call is NULL",
+      "0xFFFFFFEA": "-22: bad argument"
+    }
+  },
+  "host_behaviour": {
+    "where_the_commands_come_from": "NOT from this file. Every CDB a drive is sent is emitted by the drive's own record, executed by the evm1 VM whose contract is in core.evm1 -- the entry number is the portable name of a capability and the record's program is the family-specific implementation. This section therefore describes ORDER, RULES and PROVENANCE, never a command to replay. Two blocks that did carry replayable CDBs (a Renesas signature probe and a microcode-window read) were removed: a hardcoded probe cannot serve a drive family we have never seen, and shipping one invites exactly the mistake this project has already made twice -- issuing one family's question at another and reading the refusal as an answer.",
+    "why_this_section_exists": "None of this is in sdf.bin. It lives in makemkvcon's own code, so a byte-perfect copy of the container would not contain it and a program driving a drive from the container alone would silently do the wrong thing.",
+    "enumeration_prologue": {
+      "source_kind": "capture",
+      "measured_on": "Pioneer BDR-UD04, live, under sgio-trace",
+      "why": "MEASURED: the unlock write only takes effect after this sequence has been issued. It is a plain drive enumeration -- INQUIRY, GET CONFIGURATION, TEST UNIT READY, READ DISC INFORMATION -- and none of the commands is individually load-bearing as far as we can tell, but the drive will not accept the vendor write without it. It is entirely host behaviour: nothing in sdf.bin mentions it.",
+      "read_only": true,
+      "corrected_in": [
+        ""
+      ],
+      "correction": "It is TWENTY-ONE commands, not twenty-two. The list carried a duplicate of its own last command, `46 00 01 0c 00 00 00 00 1c 00`. Diffed same-state against makemkvcon on an LG BU40N -- both streams captured minutes apart on a drive in the identical not-enabled state -- that duplicate was the ONLY difference in the entire pre-write window, and with it present the 1888-byte microcode upload is accepted with status 0 and is inert. The 22nd entry had been read off a PIONEER capture, where makemkvcon does send it twice. That is the hazard of replaying a captured list instead of reproducing the code that generates it: a command that is incidental on one family is load-bearing on another, and nothing in the list says which.",
+      "commands": "@@COMPUTED@@"
+    },
+    "libredrive_status_entry": {
+      "source_kind": "capture",
+      "measured_on": "LG BU40N (MediaTek MT1959) and Pioneer BDR-UD04, live, read-only",
+      "why": "Entry 0x000 of the cross-family entry ABI is the LibreDrive status entry, and the RECORD issues its own family's status read. Nothing here is per-family: the CDB below is what each drive's record emitted, recorded as evidence, and the code never sends it.",
+      "entry": 0,
+      "verdict_rule": "`active` is whether the entry's program COMPLETED, not whether a marker appeared. A family whose status entry reads the microcode window rather than a signature buffer never shows a marker, so making the marker the test would reintroduce exactly the bug this replaces. The marker is reported as corroboration.",
+      "marker": "4d4d6b76",
+      "marker_ascii": "MMkv",
+      "measured": {
+        "lg-bu40n": {
+          "records": [
+            274,
+            332
+          ],
+          "record_classes": [
+            1,
+            2
+          ],
+          "cdb_emitted": "3c 01 44 00 00 00 00 00 40 00",
+          "cdb_note": "READ BUFFER mode 0x01, buffer id 0x44, 64 bytes",
+          "response": "999ec375 01000000 00000000 'MMkvLbDr' then 'LbDr' x7",
+          "entry_result": "completed, 0 bytes returned",
+          "verdict": "LibreDrive ENABLED (firmware 1.03, MakeMKV-patched)"
+        },
+        "pioneer-bdr-ud04": {
+          "records": [
+            1012
+          ],
+          "record_classes": [
+            5
+          ],
+          "cdb_emitted": "3c 02 b0 00 0e 20 00 00 10 00",
+          "cdb_note": "the microcode window read, NOT a signature buffer",
+          "response": "00000000000000000000000000000000  (the locked window)",
+          "entry_result": "0xFF02F007",
+          "entry_result_meaning": "the record's own 'not in LibreDrive mode' verdict measured the same code from entries 0x002-0x004 on a locked Pioneer",
+          "verdict": "LibreDrive NOT enabled (the unlock write has not run)"
+        }
+      }
+    },
+    "unlock": {
+      "source_kind": "capture",
+      "measured_on": "Pioneer BDR-UD04, live, every write intercepted",
+      "why": "How a drive actually enters LibreDrive mode. Note what a byte-level copy would have got wrong: the MODE SELECT is REFUSED by the drive, always, and that is normal -- the upload is what matters, and the record's program is what emits it.",
+      "record_class": 5,
+      "entry_hint": 1,
+      "entry_hint_note": "MEASURED on the Pioneer BDR-UD04; used only to order the probe, never trusted -- every declared entry point is still dry-run, so a drive family whose unlock lives elsewhere is found rather than missed.",
+      "recognition_rule": {
+        "note": "Shape-based, not a table of constants, so an unseen drive degrades gracefully: a write is the unlock iff all hold.",
+        "opcode": "55 10  (MODE SELECT(10))",
+        "min_payload_bytes": 256,
+        "payload_must_contain": "LibreDrive"
+      },
+      "payload_self_description": "This is volatile RAM-only microcode for LibreDrive by MakeMKV - http://www.makemkv.com/libredrive/ ... For use by LGPL LibDriveIo only.",
+      "volatility": "The patch lives in the drive's RAM and is gone at the next power cycle. It is NOT a firmware flash.",
+      "window_read_cdb": "3c02b0000e2000001000",
+      "window_read_note": "READ BUFFER of the microcode window; the drive must be settled with this before each vendor transaction, exactly as the capture does.",
+      "safety_protocol": [
+        "Identify the drive ONCE, from a clean state.",
+        "Unlock ONCE, with no teardown between the unlock and the use.",
+        "Chained unlock/peek cycles perturb the identity read and can leave the drive DEGRADED (INQUIRY reads back all zeros).",
+        "A DEGRADED drive is cleared ONLY by a physical power cycle -- eject and bus reset do NOT clear it.",
+        "Never perform the vendor write without an explicit human confirmation."
+      ]
+    },
+    "mask_splice": {
+      "source_kind": "static",
+      "read_from": "record #1012 own evm1 code at 0x879E-0x8896; see makemkvcon_addresses.record_1012_vm",
+      "checked_against": "the real makemkvcon SG_IO capture",
+      "why": "Bytes 512..527 of every microcode blob a record uploads are a KEY SLOT: before uploading, the record asks the root index for a 128-bit key and XORs the answer into that span. The root key service is a nine-instruction stub that never reads its input and always declines, so the record's baked-in fallback K is what every drive actually receives. Recording this as a key slot rather than as a magic constant is the difference between a re-encoding and a reimplementation.",
+      "slot_offset": 512,
+      "slot_length": 16,
+      "request": {
+        "host_call": "CODEGEN_SUB",
+        "ident": 21,
+        "input": "000000000000000000000000000000000000000000000000",
+        "input_note": "20-byte (SHA-1 shaped) key tag || u32le index 2",
+        "out_cap": 16
+      },
+      "fallback_key": "00000000000000000000000000000000",
+      "fallback_taken_when": [
+        "0x8FBABABA",
+        "0xFABABE13"
+      ],
+      "hard_error_when": "any other return value, including a length != 16",
+      "root_service": {
+        "idents": [
+          "0x08000014",
+          "0x08000015"
+        ],
+        "selector": 8,
+        "behaviour": "nine instructions that never read the input and answer on arg_a alone: 0 -> success with 0 bytes, 1 -> 0x8FBABABA, anything else -> 0xFF29B002",
+        "consequence": "the open format needs no key service at all"
+      },
+      "reproduced": {
+        "blob_1248_at_512": "00000000000000000000000000000000",
+        "blob_1904_at_512": "00000000000000000000000000000000",
+        "note": "both match the real makemkvcon SG_IO capture byte for byte"
+      }
+    },
+    "volume_id": {
+      "source_kind": "capture",
+      "measured_on": "Pioneer BDR-UD04 + disc RESURRECTION, live",
+      "why": "Reading the disc's AACS Volume ID is the reason the drive is unlocked at all. The VID is a VENDOR MEMORY PEEK into drive RAM, at addresses the record itself carries -- it is not an MMC command and there is no 'READ VID' opcode.",
+      "sequence": [
+        "settle: READ BUFFER of the microcode window (window_read_cdb)",
+        "open the vendor session: SET CD SPEED, CDB byte 10 = 0x83",
+        "upload the 1904-byte VID-loader with MODE SELECT(10)",
+        "close the vendor session: SET CD SPEED, CDB byte 10 = 0x82",
+        "peek: READ BUFFER mode 0x77 at the record's address, 36 bytes"
+      ],
+      "peek_shape": {
+        "note": "Shape-based so a new drive's own addresses are found rather than hardcoded: a peek is READ BUFFER (0x3C) mode id 0x77 with a 36-byte allocation (tail 00 00 24 00) and a NON-zero 24-bit address. The all-zero address is the LibreDrive signature buffer, not a disc value, and is excluded.",
+        "opcode": "3c",
+        "mode": "02 77",
+        "allocation_tail": "002400"
+      },
+      "ladder": [
+        "VUK = AES-G(Media Key, VID)",
+        "AES-G(k, x) = AES-128-decrypt(k, x) XOR x        # AACS CE 2.3",
+        "CPS unit key = AES-128-decrypt(VUK, encrypted_unit_key)  # NOT AES-G",
+        "title data = AES-128-CBC-decrypt(unit key, block)"
+      ],
+      "media_key_note": "The Media Key is the ONE licensed input this project does not and cannot derive: it comes from the community keydb. The drive neither has it nor provides it.",
+      "verified": "end-to-end to 100% TS sync on a real disc",
+      "not_the_generic_route": "EVERYTHING ABOVE IS THE PIONEER'S ROUTE, replayed FROM THE HOST. It is a transcription and it did not survive a change of family: the LG BU40N's records carry no loader, the peek_shape matcher found 0 candidate CDBs, and three sessions concluded MediaTek had no VID. Use `entry_map` below; the loader replay is what a Pioneer that is not yet in LibreDrive mode still needs.",
+      "generic_route": "host_behaviour.entry_map, entry 0x002",
+      "retired": "MEASURED on BOTH families: entry 0x002 serves the Volume ID on the Pioneer BDR-UD04 too, once the drive is in LibreDrive mode, and the host-side loader replay is never taken. The replay was this repo performing by hand the vendor bracket, MODE SELECT upload and peek that the record's own evm1 program performs when you simply run it -- MakeMKV never does that, it runs the record. So the replay is not 'what a Renesas drive needs', it is what a LOCKED drive needs, and the answer to a locked drive is to enable it. It is off by default and kept only as a corroborating diagnostic: it is an INDEPENDENT mechanism that produced the same 16 bytes as the entry route on the same disc, which is the strongest evidence here that the value is a Volume ID.",
+      "measured_both_families": {
+        "lg-bu40n": {
+          "record": 274,
+          "entry": "0x002",
+          "commands": 10,
+          "all_reads": true
+        },
+        "pioneer-bdr-ud04": {
+          "record": 1012,
+          "entry": "0x002",
+          "note": "unlocked first; the loader-replay fallback was never reached"
+        }
+      }
+    },
+    "entry_map": {
+      "source_kind": "capture",
+      "measured_on": "LG BU40N records #274 (class 1) / #332 (class 2) and Pioneer BDR-UD04 record #1012 (class 5), live",
+      "why": "MakeMKV does not know what a drive can do -- it asks the drive's own record. Both families declare 0x0-0x7, 0x9-0xc and 0x41f, which makes the entry number the portable name of a capability and the record's program the family-specific implementation.",
+      "declared_by_both_families": [
+        "0x000-0x007",
+        "0x009-0x00c",
+        "0x41f"
+      ],
+      "entries": {
+        "0x000": {
+          "name": "status",
+          "meaning": "is this drive in LibreDrive mode?",
+          "measured": "BU40N: 1 cmd, READ BUFFER 01 44, 64 B, marker MMkvLbDr, entry completes. Pioneer (locked): reads the microcode window then fails 0xFF02F007.",
+          "writes": false
+        },
+        "0x001": {
+          "name": "enable",
+          "meaning": "upload the volatile RAM-only LibreDrive microcode",
+          "measured": "the ONLY entry that writes: Pioneer 1248 B MODE SELECT(10) (refused 5/26/00, normal) then a 16 B WRITE BUFFER; BU40N 1888 B WRITE BUFFER 3b 06.",
+          "writes": true
+        },
+        "0x002": {
+          "name": "volume_id",
+          "meaning": "the disc's 16-byte AACS Volume ID",
+          "measured": "BU40N: 10 commands, ALL READS -- window read, two READ(10)s, and a vendor READ BUFFER 01 44 peek at the family's own address; returns the 16 bytes already stripped of the 4-byte header. Cross-checked: disc RESURRECTION gave 00000000000000000000000000000000 in the BU40N, identical to what read from the same disc in the Pioneer by the loader route.",
+          "writes": false
+        },
+        "0x003": {
+          "name": null,
+          "meaning": "32 bytes from a neighbouring address, DELIBERATELY UNNAMED: it differs between #274 and #332 for the SAME disc, which rules out both 'the media key' and 'a second copy of the VID'. We do not invent names for values we cannot identify.",
+          "writes": false
+        },
+        "0x004": {
+          "name": "drive_info",
+          "meaning": "the long drive capability enumeration",
+          "measured": "BU40N: 268 commands, including 256 x `3c 01 44 14 xx` and the `bb` vendor-session brackets.",
+          "writes": false
+        },
+        "0x009": {
+          "name": null,
+          "meaning": "returns 16 zero bytes on both",
+          "writes": false
+        },
+        "0x41f": {
+          "name": null,
+          "meaning": "declared by both; 0xFF0EC005 on the Pioneer, not identified",
+          "writes": false
+        }
+      },
+      "how_to_use_this": "Call a capability by ENTRY NUMBER and let the record emit the SCSI. Reading a byte sequence out of one family's record and replaying it from the host works on the family it was read from and reads as 'this family is unsupported' everywhere else -- the CDBs recorded in this dataset are evidence of what a record does, not a script for a host to send."
+    },
+    "host_service": {
+      "source_kind": "static",
+      "why": "`codegen_get(ctx, 0x2008)` is the call makemkvcon's main drive path makes. It is served by record #1020, the largest evm1 image in the container (150,152 B), which declares 133 idents (0x10, 0x11, 0x14, 0x15, 0x2000-0x207f and 0x100000).",
+      "record_index": 1020,
+      "addressed_by": "the bare 16-byte SHA-1 of the name 'makemkvcon', with no drive salt appended -- the final step of the name chain in makemkvcon:0x830310",
+      "ident": 8200,
+      "call_convention": {
+        "read_from": [
+          "makemkvcon:0x689f30",
+          "makemkvcon:0x689910",
+          "makemkvcon:0x6897d0"
+        ],
+        "context": "one global, DAT_0084a0c8[2]",
+        "request": "a 4-byte LITTLE-ENDIAN selector at ctx+0x40, length 4 at ctx+0x48. Two call sites pass the literal value 1 with out_cap 0 and check ret == 0; the third passes a caller-supplied buffer with out_cap 4 and checks ret == EXACTLY 4.",
+        "note": "The request is an INPUT selector. Reading it as an output capacity is why probing this ident with 2-byte codes never moved."
+      },
+      "selectors": {
+        "0": {
+          "answer_bytes": 4,
+          "answer": "02000000",
+          "too_small_code": "0xFF1F1006",
+          "issues_scsi": false
+        },
+        "1": {
+          "answer_bytes": 0,
+          "issues_scsi": true,
+          "note": "the fire-and-forget form two call sites use; reaches host call 6 with a 16-byte request"
+        },
+        "2": {
+          "answer_bytes": 32,
+          "answer": "0000000000000000000000000000000000000000000000000000000000000000",
+          "too_small_code": "0xFF205006",
+          "issues_scsi": false
+        },
+        "3": {
+          "answer_bytes": 4,
+          "answer": "02000000",
+          "too_small_code": "0xFF1F1006",
+          "issues_scsi": false
+        },
+        "4": {
+          "answer_bytes": 4,
+          "answer": "02000000",
+          "too_small_code": "0xFF1E4006",
+          "issues_scsi": false
+        },
+        "5": {
+          "answer_bytes": null,
+          "too_small_code": "0xFF208006",
+          "note": "reads a longer structure -- the code changes to 0xFF174006 at 12 bytes of request -- and is not satisfied by any length of zeros up to 80 B"
+        }
+      },
+      "out_of_range_code": "0xFF21A006",
+      "out_of_range_note": "shared by every selector from 6 up, which is how the range 0-5 was established rather than assumed",
+      "reading_the_error_codes": "EACH selector has its OWN 'output buffer too small' code, so a bare 0xFFxxxxxx says WHICH call site complained, never WHAT went wrong. 0xFF205006 is not a refusal -- selector 2 simply needs 32 bytes of room. Sweep the output capacity before concluding a selector is dead.",
+      "drive_independence": "identical against a NullDrive, a live LG BU40N with LibreDrive enabled and a locked Pioneer BDR-UD04, with and without an identification sub-context -- consistent with #1020 describing the HOST rather than a drive",
+      "stateless": "selector 0 answers the same word before and after selector 1 runs on the same context",
+      "ident_histogram": {
+        "declared": 133,
+        "not_implemented": {
+          "code": "0xFF197006",
+          "count": 118,
+          "note": "a service that declines with its OWN code is implemented and rejecting the request; these share one code and are not there"
+        },
+        "alive": [
+          "0x10",
+          "0x11",
+          "0x14",
+          "0x15",
+          "0x2000",
+          "0x2001",
+          "0x2002",
+          "0x2003",
+          "0x2004",
+          "0x2006",
+          "0x2007",
+          "0x2008",
+          "0x2009",
+          "0x200a",
+          "0x100000"
+        ],
+        "answers": {
+          "0x0014": "",
+          "0x2006": "00",
+          "0x2009": "b4df4e2d010321ce"
+        }
+      },
+      "not_identified": {
+        "the_value_2": "selectors 0/3/4 return a stable 4-byte word 02000000 through three different code paths. It is not a length and not a count of anything visible.",
+        "selector_1_scsi": "the 16-byte host-call-6 request renders as CDB 00 00 2a f6 00 00 00 10 00 ... Opcode 0x00 is TEST UNIT READY, which is not a plausible vendor command, so EITHER the program needs state we have not set OR our host-call-6 request layout is misaligned for this record. Recorded as a measurement with that ambiguity, NOT as a CDB MakeMKV is known to send."
+      }
+    },
+    "drive_tool": {
+      "source_kind": "static",
+      "read_from": "makemkvcon:0x8383C0 (sdftool main), 0x830310 (the front door), 0x831420 (sdf_invoke), 0x82F050 (host-call dispatch)",
+      "measured_on": [
+        "LG BU40N (MediaTek MT1959)",
+        "Pioneer BDR-UD04 (Renesas)"
+      ],
+      "why": "This is the GENERIC route to per-drive functionality, and the reason one drive family working never made the next one work. MakeMKV does not hardcode what a drive can do: `makemkvcon f` (== sdftool) opens a per-drive-family record and hands it a COMMAND LINE, and that record declares its own vocabulary. Both our drives answer `help` with a module banner and a command list, from the same code path, with nothing drive-specific on the host side.",
+      "contexts": {
+        "tool": {
+          "opened_by": "name, the -t option, default \"auto\"",
+          "failure_message": "No drive tool logic found in SDF.bin"
+        },
+        "drive_specific": {
+          "opened_by": "name = NULL, i.e. the per-type SEED path",
+          "failure_message": "No drive-specific logic found in SDF.bin"
+        },
+        "link": "FUN_0082E940(tool_ctx, drive_specific_ctx, 0) -- the drive-specific context becomes the tool's sub-context at ctx+0x1E0, which is what host call 16 (CODEGEN_SUB) reaches. The tool record is generic; the sub-context is what makes it speak to THIS drive."
+      },
+      "name_resolution": {
+        "why": "Records are addressed by a NAME, and the name is salted with the drive's own autodetect string so one container serves every drive. The fallback chain is what lets a family record match a model it was never told about.",
+        "rule": [
+          "buf = SHA1(name)[0:16] || codegen_get(root, 0x400)   # the salt",
+          "try the whole buffer,",
+          "then buf truncated at each ':' walking backwards,",
+          "finally the bare 16-byte hash with NO salt at all."
+        ],
+        "special_case_id": "name \"id\" does not hash at all: FUN_00830310 string-compares it and returns a COPY OF THE ROOT INDEX. That is how a context can serve the container's own root services.",
+        "measured": {
+          "auto+mtk:19": "record #1024 -- MTK19xx firmware module v1.30",
+          "auto+pioneer": "record #1017 -- Pioneer firmware module v1.20",
+          "makemkvcon": "record #1020, 150152 B, reached by the BARE-HASH fallback (no drive involved). Serves idents 0x2000-0x207f plus 0x10/0x11/0x14/0x15; its evm1 image is 146976 B, by far the largest in the container. The binary's embedded SDF (.rodata 0x3BBB10, name \"id\") is the offline fallback for the same service set."
+        },
+        "bare_hash_note": "This last step is what was missing: it concluded ident 0x2008 was 'served by a context we have not opened'. It is served by #1020, and #1020 is reachable with no drive attached."
+      },
+      "argument_block": {
+        "why": "The tool entry point takes a COMMAND LINE as text, not a binary request code. Probing it with two-byte codes returns the same rejection for all 512 of them, which is what a malformed text block looks like.",
+        "format": [
+          "ARGC=<n>\\0",
+          "ARG0=<argv[0]>\\0 ... ARG<n-1>=<argv[n-1]>\\0",
+          "--all-yes=<0|1>\\0",
+          "--verbose=<n>\\0",
+          "\\0                      # the empty string terminates it"
+        ],
+        "length_includes_final_nul": true,
+        "frozen_instance_in_binary": {
+          "address": "0x3B26D0",
+          "bytes": "ARGC=1\\0ARG0=report\\0",
+          "length": 20,
+          "used_by": "makemkvcon:0x6B6FFD, codegen_get(ctx, 0x422)"
+        },
+        "entry_points": {
+          "0x421": "selector 0",
+          "0x422": "selector 1 -- the one that takes the argument block"
+        },
+        "output": "out_buf = NULL, out_cap = 0: a command returns NOTHING through the buffer. Everything it produces comes back through the host callbacks below."
+      },
+      "callback_slots": {
+        "why": "Host calls 8..15 are C function pointers in the context, not VM code. The LibreDrive record paths leave every slot NULL and tolerate -38; the drive tool CANNOT run without them -- it prints through slot 0x198 and returns a firmware dump through the item slots. Register mappings below are from the dispatcher's own bounds checks at 0x82F050.",
+        "slots": [
+          {
+            "call": 8,
+            "ctx": "0x198",
+            "impl": "FUN_0083A9E0",
+            "regs": "r0=string, r1=length",
+            "meaning": "console line"
+          },
+          {
+            "call": 9,
+            "ctx": "0x1A0",
+            "impl": "FUN_0083A9F0",
+            "regs": "r0=string (may be NULL), r1=length, r2=code",
+            "meaning": "status / console mode"
+          },
+          {
+            "call": 10,
+            "ctx": "0x1A8",
+            "impl": "FUN_0083AA50",
+            "regs": "r0=string, r1=length",
+            "meaning": "question; a NULL slot answers 0, not -38"
+          },
+          {
+            "call": 11,
+            "ctx": "0x1B8",
+            "impl": "FUN_00831D60",
+            "regs": "r0=item, r1=where the u64 size goes (lo,hi), r2=name buffer, r3=its capacity",
+            "meaning": "stat an item"
+          },
+          {
+            "call": 12,
+            "ctx": "0x1C0",
+            "impl": "FUN_00831DE0",
+            "regs": "r0=item, (r1,r2)=offset64, r3=buffer, [r13]=length",
+            "meaning": "read from an item"
+          },
+          {
+            "call": 13,
+            "ctx": "0x1C8",
+            "impl": "FUN_00831E20",
+            "regs": "same as read",
+            "meaning": "write into an item"
+          },
+          {
+            "call": 14,
+            "ctx": "0x1D0",
+            "impl": "FUN_00831E60",
+            "regs": "r0=size, r2=name, r3=name length",
+            "meaning": "create an item -> its slot id"
+          },
+          {
+            "call": 15,
+            "ctx": "0x1D8",
+            "impl": "FUN_008322F0",
+            "regs": "r0=item, (r1,r2)=size64",
+            "meaning": "resize an item"
+          }
+        ],
+        "item_store": {
+          "slots_0_to_7": "the -i input files",
+          "slots_8_to_0x27": "whatever a command creates; the host saves these into the -o directory",
+          "0xFFFFFF01": "the config file (SDF.conf), special-cased before the slot table",
+          "name_filter": "a created name keeps [0-9A-Za-z] and !#+,-.=@[]^_{}~ ; every other byte becomes '_'"
+        }
+      },
+      "measured_vocabularies": {
+        "why": "Recorded because they are the ANSWER to 'what can this drive do', asked of the drive's own record rather than of us.",
+        "mtk:19 (LG BU40N)": {
+          "banner": "MTK19xx firmware module v1.30",
+          "commands": [
+            "dump [auto|full|user]",
+            "rawflash [<flag>,<flag=value>,...]"
+          ],
+          "rawflash_flags": [
+            "main",
+            "full",
+            "de",
+            "enc",
+            "slim"
+          ],
+          "measured": "`dump auto` produced a 72192-byte tar of rom_003000.bin, rom_1EC000.bin, rom_1F0000.bin, inq.bin, fd_fwdate.bin, fd_sn.bin. `dump full` is refused by the drive: 'full dump is disabled in this firmware version' (0xFF0F8005)."
+        },
+        "pioneer (BDR-UD04)": {
+          "banner": "Pioneer firmware module v1.20",
+          "commands": [
+            "dump [auto|full]",
+            "speed get",
+            "speed set MODE"
+          ],
+          "measured": "`dump auto` produced a 3072-byte dump_info tar."
+        }
+      }
+    },
+    "scsi_response_block": {
+      "source_kind": "static",
+      "read_from": "the record's own program (disassembled with python/libredrive/evm_disasm.py) and the Linux sg_io_hdr_t layout",
+      "measured_on": "LG BU40N and Pioneer BDR-UD04",
+      "why": "After every SCSI command the host writes three 32-bit words where the program asked for them, and the program BRANCHES on all three. They are not diagnostics: they are inputs. A wrong value does not crash the program, it sends it down a failure path that returns one of its own 0xFFxxxxxx codes -- which then reads as a statement about the DRIVE when it is a statement about the HOST.",
+      "layout": "three consecutive LE u32 at the address passed in r0",
+      "words": [
+        {
+          "offset": 0,
+          "name": "scsi_status",
+          "source": "sg_io_hdr_t field 13 (`status`), the RAW SCSI status byte",
+          "must_not_be": "field 14 `masked_status` (which is status >> 1): the record compares this word against 2 for CHECK CONDITION, so the raw byte is the only correct one",
+          "verified": "record #274 compares it against 2 at VM 0x08406"
+        },
+        {
+          "offset": 4,
+          "name": "bytes_transferred",
+          "source": "for a data-IN command, the bytes delivered; for a data-OUT command, `len(data_out) - max(resid, 0)` where resid is sg_io_hdr_t field 19",
+          "must_not_be": "`len(data_in)` unconditionally -- that is 0 for every write, and it is the bug this entry exists to prevent",
+          "the_bug": "evm1.ScsiResult.transferred returned len(data_in) for both directions, so every data-OUT command reported 0 bytes moved. Record #274's enable checks it at VM 0x083d8: `ldr r3,[sp,#0x10]` / `cmp r3,r4` / `bne 0x83f6`, where r4 is the 1888 it asked us to send. The drive accepted all 1888 bytes with status 0; we reported 0; the program took the bne, returned 0xFF127000 (loaded at VM 0x08400) and never issued the `3c 01 45` that starts the uploaded microcode. For eight sessions this read as a drive that accepts the upload and ignores it.",
+          "why_resid_and_not_the_request_length": "a SHORT write is exactly the case the program is checking for, so assuming the drive took everything we offered would defeat the check rather than satisfy it"
+        },
+        {
+          "offset": 8,
+          "name": "sense_length",
+          "source": "sg_io_hdr_t field 16 (`sb_len_wr`), sense bytes written",
+          "verified": "matches len(sense) as the host delivers it"
+        }
+      ],
+      "return_register": {
+        "register": "r0",
+        "source": "the TRANSPORT result, NOT the SCSI status",
+        "why": "a CHECK CONDITION is a delivered, answered command; the program inspects the status word and the sense itself. Reporting a CHECK CONDITION as a transport failure aborts the program one command before the unlock (measured)"
+      },
+      "failure_codes_are_composed": "a record loads a base and ORs a payload into the low bits (`ldr r0, =0xff126000` then `orrs r0, r3`), so 0xff014002 is the base 0xff014000 with the SCSI status 2 OR-ed in. Searching for the whole value in the literal pool finds nothing.",
+      "detector": "python/libredrive/evm_why.py takes a record and a failure code and reports the instruction that loads it, every branch that routes there, and where each compared operand came from -- flagging operands that arrived from host-filled memory. Measured on record #274: 82 failure codes, 59 load sites, 30 guarded by a value the host supplies."
+    },
+    "host_services_table": {
+      "source_kind": "static",
+      "read_from": "makemkvcon 1.17.6 (non-PIE: objdump vaddrs are runtime addresses)",
+      "why": "A record that wants to hand something back calls item_create and writes into the item. Given NULL slots it gets -38, shrugs, and takes another path -- silently. makemkvcon never runs a record that way.",
+      "installed_by": {
+        "function": "FUN_0068cb30",
+        "what_it_is": "the generic 'run a record' runner; it verifies the container magic with `cmp DWORD PTR [r8],0x30464453` (\"SDF0\")",
+        "builds_table_at": "0x68cc81..0x68ccb2 (on its own stack)",
+        "copies_into_context_at": "0x68ccc6..0x68ccfd",
+        "note": "`punpcklqdq xmm1,xmm0` packs two of the pointers into a single 16-byte store, so a byte-grep for them as separate movs finds nothing -- the same class of miss as's split movabs"
+      },
+      "slots": [
+        {
+          "context_offset": "0x1b0",
+          "name": "services_object",
+          "value": "the table itself (the `this` pointer)"
+        },
+        {
+          "context_offset": "0x1b8",
+          "call": 11,
+          "name": "item_stat",
+          "function": "0x831d60",
+          "prologue": "push r15"
+        },
+        {
+          "context_offset": "0x1c0",
+          "call": 12,
+          "name": "item_read",
+          "function": "0x831de0",
+          "prologue": "cmp esi,0xffffff01"
+        },
+        {
+          "context_offset": "0x1c8",
+          "call": 13,
+          "name": "item_write",
+          "function": "0x831e20",
+          "prologue": "cmp esi,0xffffff01"
+        },
+        {
+          "context_offset": "0x1d0",
+          "call": 14,
+          "name": "item_create",
+          "function": "0x831e60",
+          "prologue": "push rbp"
+        },
+        {
+          "context_offset": "0x1d8",
+          "call": 15,
+          "name": "item_resize",
+          "function": "0x8322f0",
+          "prologue": "cmp esi,0xffffff01"
+        }
+      ],
+      "corroboration": "these five offsets were recovered a second, independent way -- from the dispatcher's own bounds checks -- and the semantics agree: the four slots that take an ITEM ID all open with `cmp esi,0xffffff01` (id validation) and item_create, which takes a SIZE, does not",
+      "an_all_null_constructor_exists": {
+        "address": "0x675986",
+        "what": "zeroes 0x1b8..0x1d8",
+        "note": "so a NULL-slot context is real in makemkvcon -- it simply is not what runs a drive record"
+      }
+    },
+    "identification": {
+      "source_kind": "capture",
+      "measured_on": "LG BU40N, same-state captures minutes apart",
+      "read_from": "libdriveio exports DriveInfoList_Serialize / _Deserialize / GetSerializedChunkInfo; makemkvcon's `--cache=1` and its ~/.MakeMKV tree",
+      "why": "makemkvcon's cold-drive LibreDrive enable is 22 commands and NONE of them identify the drive: it identified once and cached the result. Re-running the identification VM every invocation is not merely extra traffic -- on the MediaTek family that VM issues `3c 06 00 ...` vendor READ BUFFERs which makemkvcon never sends, and measured, they knock the vendor channel down BEFORE the enable: by the first `3c 01 44`, before we have written anything, the drive answers 5/24/00 and the upload that follows is inert.",
+      "rule": "identify once against the drive, record the transcript, and replay it thereafter. Only the cache is ours; the WIRE is what has to match.",
+      "key": "the drive's own INQUIRY answer (vendor/product/revision/serial), never a device path -- /dev/sr0 named the Pioneer one day and the BU40N the next",
+      "escape_hatch": "OPENLDB_NO_IDENTITY_CACHE=1 re-identifies every run"
+    },
+    "open_sequence": {
+      "source_kind": "capture",
+      "measured_on": "LG BU40N (MediaTek) and Pioneer BDR-UD04 (Renesas), sgio-trace, diffed mechanically with python/keystore/sgio_diff.py",
+      "why": "The entry map is the portable ABI; this is the ORDER makemkvcon runs it in. Reproducing the entries without the order produces a drive that is never enabled and a Volume ID entry that refuses.",
+      "steps": [
+        {
+          "step": 1,
+          "entry": "0x000",
+          "what": "status -- is LibreDrive on?",
+          "on_the_wire": "BU40N `3c 01 44 00 00 00 00 00 40 00` -> 5/24/00 when off; Pioneer reads its microcode window instead",
+          "note": "the CDB is the RECORD's to choose, never the host's"
+        },
+        {
+          "step": 2,
+          "entry": "0x001",
+          "what": "enable, ONLY when step 1 says it is off",
+          "on_the_wire": "BU40N `3b 06 00 00 00 00 00 07 60 00`, 1888 B",
+          "then": "the record's own program issues `3c 01 45` and then `3c 01 44`, which now answers 64 B. Reaching that `3c 01 45` requires the bytes_transferred word to be correct -- see host_behaviour.scsi_response_block"
+        },
+        {
+          "step": 3,
+          "entry": "0x004",
+          "what": "drive info enumeration",
+          "on_the_wire": "~256 vendor register reads, `3c 01 44 14 00 ...` through `3c 01 44 14 ff`",
+          "note": "makemkvcon does this before touching the disc"
+        },
+        {
+          "step": 4,
+          "entry": "0x002",
+          "what": "the Volume ID",
+          "on_the_wire": "BU40N `3c 01 44 10 e2 91 00 00 24 00` -> 36 B"
+        },
+        {
+          "step": 5,
+          "entry": "0x003",
+          "what": "a second tagged 128-bit value, DELIBERATELY UNNAMED",
+          "on_the_wire": "BU40N `3c 01 44 11 ab 1c 00 00 24 00` -> 36 B",
+          "note": "called this slot the media key. On AKIRA it is measurably NOT the disc's AACS-1 Media Key: AES-G(value, VID) does not give the VUK that decrypts, while AES-G(keydb Km, VID) does. Reported raw, with its tag, and not interpreted."
+        }
+      ],
+      "peek_frame": "u16 0x0022 | u16 tag | 16-byte value | the marker feda0c1X stored little-endian | 12 bytes. tag 0x0050 is the Volume ID, tag 0x0055 the second value.",
+      "settling": "do NOT run the record's other entry points after a SUCCESSFUL enable. They are the record's teardown and they undo it; makemkvcon never issues them. Settling is the repair for an enable that did NOT take, and the condition must be asked of the DRIVE (the enable program returns a non-zero code on the Pioneer even when the drive ends up active).",
+      "fidelity": "measured with python/keystore/sgio_diff.py against a makemkvcon capture taken minutes earlier on the same drive in the same state, vendor opcodes 0x3b/0x3c: 523 of 523 commands aligned, similarity 0.998. The two extra commands are an initial status probe issued before the prologue."
+    }
+  }
+}

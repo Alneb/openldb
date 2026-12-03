@@ -1,0 +1,307 @@
+# ---------------------------------------------------------------------------
+# What this repo tracks
+#
+# TRACKED: the research — specs, decompilations, notes, the Python toolchain,
+# the SDF container (`data/libredrive/container/sdf.bin`, 2 MB — the actual object of study), the
+# per-drive captures and decoded records, and every session log + raw transcript.
+#
+# IGNORED: (a) MakeMKV's proprietary binaries, which are not ours to
+# redistribute, and (b) anything mechanically derived from them. Every ignored
+# item below is reproducible from the upstream AppImage; `docs/makemkv/OVERVIEW.md` pins
+# its sha256 and the exact extraction command, so a fresh clone can rebuild all
+# of it. Committing them would add ~170 MB of regenerable bytes to the history.
+# ---------------------------------------------------------------------------
+
+# --- upstream proprietary payload (47 MB each) -----------------------------
+# Get it from makemkv.com; verify against the sha256 in docs/makemkv/OVERVIEW.md.
+MakeMKV-*.AppImage
+
+# --- binaries extracted from that AppImage ---------------------------------
+# Rebuild:  unsquashfs -o 189632 MakeMKV-1.17.6-x86_64.AppImage
+makemkv/makemkvcon/makemkvcon
+makemkv/makemkvcon/libdriveio.so.0
+makemkv/makemkvcon/embedded.jar
+makemkv/mmgplsrv/mmgplsrv
+makemkv/libmakemkv.so.1/libmakemkv.so.1
+makemkv/upstream/_private_data.tar
+
+# --- MakeMKV 1.18.4, unpacked from the flatpak (73 MB) ---------------------
+# The licensed build, kept for DYNAMIC work only: 1.17.6 cannot finish an
+# AACS 2.0 (4K UHD) disc, so the crypto interposer has to run against this one.
+# Proprietary (MakeMKV's binaries) + vendored runtime libraries (the flatpak
+# runtimes'), so neither half is ours to redistribute.
+# Rebuild:  makemkv/1.18.4/unpack.sh     (needs the flatpak installed)
+# Tracked:  unpack.sh, mkvcon.sh, README.md, manifest.json, SHA256SUMS.txt
+makemkv/1.18.4/bin/
+makemkv/1.18.4/lib/
+makemkv/1.18.4/runtime-lib/
+
+# --- _private_data extraction, derived from the ignored tar (2.7 MB) -------
+# Rebuild:  python3 python/keystore/pd_extract_all.py <_private_data.tar> data/keystore/extracted
+# These are MakeMKV's own host-key payloads with the framing stripped; the tar
+# they come from is ignored above, so its derivatives are too.
+data/keystore/extracted/
+
+# --- disassembly, derived from those binaries (52 MB + 3.5 MB) -------------
+# Rebuild:  objdump -d -M intel <binary> > <name>.intel.asm
+# (non-PIE, so objdump vaddrs are runtime addrs — see docs/libredrive/SDF.spec.md)
+*.intel.asm
+
+# --- Ghidra project database, derived + machine-specific (8 MB) ------------
+# Re-import the binary; the hand-written findings live in the .md files.
+*_ghidra/
+*.rep/
+*.gpr
+*.lock
+*.lock~
+# ...but that rule is aimed at Ghidra's project locks, and it catches Cargo.lock
+# as collateral. A workspace that ships BINARIES must track its lockfile, or the
+# build is not reproducible and "it worked here" stops meaning anything.
+!rust/Cargo.lock
+
+# --- rendered HTML views, derived from the .md sources ---------------------
+# Rebuild all of them:  python3 docs/scripts/md2html.py --all
+*.html
+
+# --- python -----------------------------------------------------------------
+__pycache__/
+*.py[cod]
+
+# --- editor / OS noise ------------------------------------------------------
+*.swp
+*~
+.DS_Store
+
+# --- user-supplied AACS key material -- NEVER committed ----------------------
+# keydb.cfg is the standard libaacs community key database. It is an INPUT the
+# user provides (their distro ships it with libaacs/VLC); this project reads it
+# the way libaacs does but never redistributes it or any key from it. Likewise
+# any real device/processing keys, captured VIDs, or derived VUKs stay local.
+keydb.cfg
+*.keydb
+*.keydb.cfg
+**/keys/**
+*.vuk
+
+# The ldb keystore (`ldb-aacs --store ...`). It holds REAL key material -- device
+# keys imported from a keydb.cfg, and every VUK/media key this tool derives -- so
+# a repo-local store, which is a first-class supported option, must never be
+# committable by accident. `learned.keydb.cfg` is covered by `*.keydb.cfg` above;
+# it is the one file meant to be shared, and sharing it is a deliberate copy-out,
+# not a commit.
+data/disc/keystore/
+keystore.json
+
+# python venv created by venv.sh
+.venv/
+
+# --- third-party specification PDFs, derived text is tracked instead --------
+# The AACS "Introduction and Common Cryptographic Elements" book is a public
+# document published by AACS LA, but it is a 1.8 MB third-party copyrighted
+# binary and nothing in this repo reads the PDF: `aacs_mkb.py` cites the
+# pdftotext extraction BY LINE NUMBER, and that extraction is tracked. See
+# docs/reference/README.md for the URL, the sha256 and the one command that
+# regenerates the text.
+docs/reference/*.pdf
+
+# --- disc SKELETON trees ARE tracked (data/disc/discs/<TITLE>/BDMV/) --------
+# Playlists, clip info, navigation objects and the BD-J jars: a few MB, no
+# audio or video, and what the comparisons against makemkvcon read. A missing
+# one FAILS its tests. What goes in and what stays out: data/disc/discs/README.md
+# The rule below is about the /AACS directories only.
+
+# --- real-disc /AACS fixtures, re-extractable on demand ---------------------
+# The plaintext /AACS files (MKB_RO.inf, Unit_Key_RO.inf, ...) off a user's own
+# disc. Not committed -- the repo tracks research, not disc images -- but the
+# key-layer regression tests use them when present, and they are reproducible
+# with one command that needs no keys, no unlock and no LibreDrive:
+#     python3 python/disc/disc.py dump-aacs --device /dev/sr0
+# It writes data/disc/discs/aacs/<VOLUME_LABEL>/ plus a manifest.json that the tests
+# check the fixture against before trusting it. Missing fixture => the tests
+# SKIP with that command printed, never a silent pass.
+data/disc/discs/aacs/
+
+# --- compiled dynamic-analysis interposer, derived from its .c -------------
+python/dynamic/crypto_trace.so
+python/dynamic/captured/
+# byte-identical copy of makemkv/1.18.4/bin/makemkvcon for the offline oracle
+python/dynamic/wb/makemkvcon-emserv
+
+# 1.18.4 Ghidra project (large binary DB; rebuild with analyzeHeadless -- session-016)
+makemkv/1.18.4/ghidra_proj/
+
+# --- whole-binary kuna decompile of makemkvcon 1.18.4 (79 MB) ---------------
+# Machine output, derived from the ignored binary above, regenerated in about
+# six minutes -- the same case as `*.intel.asm`. The hand-reviewed decomp/
+# directories stay tracked; this unread dump does not (decided session-046).
+# Rebuild:  kuna decompile-project makemkv/1.18.4/bin/makemkvcon \
+#               -o makemkv/1.18.4/decomp-kuna --max-fn-seconds 20
+makemkv/1.18.4/decomp-kuna/
+
+# --- export snapshots of the tracked tree (session-041) ---------------------
+# `openldb-YYYYMMDD-all-tracked.tar.gz` is everything in git on that date and
+# `-ours-only` the same minus MakeMKV-derived material. Hand-off copies, stale
+# the day after they are made. Kept on disk, never committed (session-046).
+# Rebuild the first:  git archive --prefix=openldb/ -o openldb-$(date +%Y%m%d)-all-tracked.tar.gz HEAD
+/openldb-*.tar.gz
+
+# ---------------------------------------------------------------------------
+# The Rust port (rust/). Build output only -- the sources are tracked.
+# ---------------------------------------------------------------------------
+rust/target/
+
+# --- session logs and transcripts: NEVER committed (session-041) -----------
+# The user's instruction: "do not commit the session or the transcripts".
+#
+# They stay on disk and the hooks keep writing them -- docs/memory/sessions/ is
+# still where save_transcript.py files the raw JSON and the rendered copy, and
+# still where the curated summaries live. They are simply not this repository's
+# to carry: they are 137 MB of a 164 MB pack, they are a verbatim record of
+# working sessions rather than a result, and the transcripts of sessions 007,
+# 008 and 009 contain REAL AACS Device and Processing keys.
+#
+# The durable content is distilled into docs/memory/*.md, which IS tracked --
+# that is the whole point of the topic files: what is true now, without the
+# transcript it came from.
+docs/memory/sessions/
+
+# --- bin/: a gathered COPY of every binary the project needs ---------------
+# Convenience only. Nothing reads from here -- every tool still uses the
+# original location (`makemkv/**` for the extracted binaries, the repo root for
+# the AppImage and keydb.cfg, `~/.cache/mkv-warm-cores/warm` for the warm
+# cores), and none of that changed when this folder was added.
+#
+# It must never be committed:
+#   * warm-cores/  is a snapshot of a LICENSED PROCESS holding real key material
+#   * keydb.cfg    is the community AACS key database
+#   * the rest     is MakeMKV's proprietary payload, not ours to redistribute
+#
+# bin/README.md IS tracked -- it says what belongs here and how to obtain each
+# item, so the folder is reproducible without any of its contents.
+bin/*
+!bin/README.md
+
+# --- local scratch / test leftovers (never committed) ----------------------
+# Transient artifacts that tools and the gate leave in the tree: stray ripped
+# media samples at the root (.tmp-res09.m2ts, 170 MB), and the cargo test
+# scratch dir the whitebox replay tests create under rust/crates/. None of it
+# is a result; all of it regenerates on the next run.
+.tmp-*
+**/.tmp-test/
+*.m2ts
+
+# --- whitebox decoded key material (never committed) ----------------------
+# hkd_decoded*.jsonl hold 20,794 decoded 16-byte values: real key material.
+whitebox/hkd_decoded*.jsonl
+whitebox/*_decoded*.jsonl
+
+# ===========================================================================
+# PUBLISHABILITY — added 2026-12-01 (session-064)
+#
+# Rules here describe bytes that must not be public. Several are ALREADY
+# TRACKED (see the session-064 inventory); an ignore rule does not untrack a
+# file. Those need `git rm --cached`, listed in the report, not deleted from
+# the working tree.
+# ===========================================================================
+
+# --- MakeMKV's own key store and its derivatives --------------------------
+# `_private_data.tar` is MakeMKV's host-key object store, extracted from the
+# proprietary payload. It is NOT ours to redistribute and it contains the hkd
+# payloads that ARE AES keys. It is currently tracked; remove it from the index.
+data/keystore/_private_data.tar
+data/keystore/_private_data*.tar
+data/keystore/extracted/
+
+# `makemkvcon-keydump` is a patched COPY of the proprietary binary, derived
+# with bin_patch_vuk.py. Tracked today; remove it from the index.
+python/keystore/makemkvcon-keydump
+
+# --- captured process memory / traces of a licensed process ---------------
+# These are snapshots or traces of MakeMKV's live key engine. Even where the
+# current ones test clean, they are the class of file that can carry real key
+# material and they are regenerable on the machine that owns the licence.
+python/dynamic/wb/wb_blocks_*.txt
+python/dynamic/wb/wb_memhist_*.txt
+python/dynamic/wb/wb_snap_*.json
+python/dynamic/wb/wb_run*.log
+python/dynamic/wb/wb_sr0_replay_diff.log
+python/whitebox/dca_data.jsonl
+python/whitebox/aacs2_native_firstround.json
+python/whitebox/aacs2_trace.json
+
+# --- whitebox capture tree (warm cores, images, decoded caches) -----------
+# hkdcache/ and hkd_decoded*.jsonl hold decoded real key material; img*/ and
+# libs/ are captures of the licensed engine; the .so is MakeMKV's.
+whitebox/img*/
+whitebox/libs/
+whitebox/libmakemkv.so.1
+whitebox/hkdcache/
+whitebox/hkdcache_index.bin
+whitebox/bin/
+whitebox/*.jsonl
+whitebox/*.log
+whitebox/*.tgz
+whitebox/wbdk-*/
+whitebox/svq/
+whitebox/sweeps/
+whitebox/*walk184gate_*.bin
+.scratch/
+frame-alien.png
+
+# --- upstream third-party firmware packs ----------------------------------
+# Two vendor firmware bundles (81 MB and 23 MB) and the extracted BU40N images
+# are tracked today. They are vendor copyright, not this project's, and they
+# do not belong in a public history.
+makemkv/upstream/*.zip
+makemkv/upstream/*.bin
+
+# --- decompilations carved out at the repo root ---------------------------
+# The root `sdf/decomp/` is Ghidra output derived from makemkvcon, the same
+# case as `*.intel.asm` and `makemkv/1.18.4/decomp-kuna/`.
+/sdf/
+
+# The publish denylist is real key material; it must never be tracked or
+# included in a public tree. `publish-public.sh` reads it from here.
+docs/scripts/.publish-secrets
+
+# --- private test vectors (real disc/record values; never tracked) --------
+data/private/
+
+# decoded MakeMKV 1.17.6 code/rodata: MakeMKV-derived, never tracked or published
+rust/crates/ldb-wb/src/walk17_*.bin
+rust/crates/ldb-wb/src/walk184gate_*.bin
+
+# scratch examples that embed captured disc values or the author's local paths
+rust/crates/ldb-aacs/examples/alien_img_scan.rs
+rust/crates/ldb-aacs/examples/alien_decrypt_check.rs
+rust/crates/ldb-aacs/examples/alien_first_diff.rs
+rust/crates/ldb-aacs/examples/alien_km_check.rs
+rust/crates/ldb-bdplus/examples/tok.rs
+rust/crates/ldb-bdplus/examples/pk2.rs
+rust/crates/ldb-bdplus/examples/pk3.rs
+rust/crates/ldb-bdplus/examples/pkprobe.rs
+
+# Generated at first use by `ldb-wbgen` from the user's own makemkvcon: the
+# whitebox lookup banks are vendor-derived data, so no table file is shipped.
+rust/crates/ldb-wb/src/tables.rs
+
+# ARM capture shims; built by python/aacs2-player/build.sh
+python/aacs2-player/*.so
+
+# key material must never be tracked (session-070 audit A6/HKD)
+whitebox/wb_vectors_184.json
+# proprietary 2.0 payload and built replay artifacts (audit ci-publish)
+whitebox/v2/
+whitebox/*.so
+whitebox/wb_vectors*.json
+
+# --- derived disc trees and rendered menu frames (local only) --------------
+# 1.4 GB of decrypted streams and the frames rendered from them; reproducible
+# from the disc and never part of the public tree.
+/alien-bdj/
+/frames/
+
+# --- whitebox research scratch (19 GB: cores, images, decoded key dumps) --
+# Local laboratory only; never tracked or published. The five tracked whitebox
+# scripts remain tracked; this stops the rest of the tree entering git.
+/whitebox/

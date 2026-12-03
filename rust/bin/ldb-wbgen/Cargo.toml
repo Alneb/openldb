@@ -1,0 +1,15 @@
+[package]
+name = "ldb-wbgen-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "ldb-wbgen: regenerate ldb-wb's ANF-reduced tables from a shipped makemkvcon. Argument parsing and reporting only; extraction lives in ldb-wbgen."
+
+[[bin]]
+name = "ldb-wbgen"
+path = "src/main.rs"
+
+[dependencies]
+ldb-wbgen = { path = "../../crates/ldb-wbgen" }
+clap = { workspace = true }

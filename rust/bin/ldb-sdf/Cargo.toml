@@ -1,0 +1,23 @@
+[package]
+name = "ldb-sdf-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "ldb-sdf: open the closed SDF0 container and build the open dataset from it."
+
+
+[dependencies]
+ldb-cli = { path = "../../crates/ldb-cli" }
+ldb-sdf.workspace = true
+ldb-openldb.workspace = true
+ldb-scsi.workspace = true
+clap.workspace = true
+serde_json.workspace = true
+ldb-evm1.workspace = true
+sha2.workspace = true
+
+# Library only. The single entry point is `openldb`; this crate holds the
+# command declarations and the dispatch it nests.
+[lib]
+path = "src/lib.rs"

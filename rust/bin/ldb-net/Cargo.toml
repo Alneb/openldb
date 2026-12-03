@@ -1,0 +1,23 @@
+[package]
+name = "ldb-net-bin"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lib]
+name = "ldb_net_cli"
+path = "src/lib.rs"
+
+[[bin]]
+name = "ldb-net"
+path = "src/main.rs"
+
+[dependencies]
+ldb-net = { path = "../../crates/ldb-net" }
+# Where MakeMKV keeps its files is already solved in ldb-openldb; re-deriving
+# it here would be a second copy of a rule that has already been measured.
+ldb-openldb = { path = "../../crates/ldb-openldb" }
+clap.workspace = true
+ldb-cli = { path = "../../crates/ldb-cli" }
+serde_json.workspace = true

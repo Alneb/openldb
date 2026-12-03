@@ -1,0 +1,32 @@
+[package]
+name = "ldb-hkd-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+
+[dependencies]
+ldb-hex.workspace = true
+# Optional by runtime, not by feature: the engine decode below is used only
+# when a warm core exists on this machine (MKV_WARMCORE_DIR, else
+# ~/.cache/mkv-warm-cores/warm). Without it every path here is unchanged.
+ldb-unwrap.workspace = true
+ldb-hkd = { path = "../../crates/ldb-hkd" }
+ldb-openldb = { workspace = true }
+# For the harvest: every clear key this file yields is filed in the key store,
+# so reading MakeMKV's cache is also a backup of it.
+ldb-keystore = { path = "../../crates/ldb-keystore" }
+clap = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+ldb-cli = { path = "../../crates/ldb-cli" }
+
+[dev-dependencies]
+libc = { workspace = true }
+
+# Library only. The single entry point is `openldb`; this crate holds the
+# command declarations and the dispatch it nests.
+[lib]
+path = "src/lib.rs"

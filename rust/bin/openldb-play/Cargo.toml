@@ -1,0 +1,23 @@
+[package]
+name = "openldb-play-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "openldb-play: play a disc's own menus, live from the drive."
+
+[[bin]]
+name = "openldb-play"
+path = "src/main.rs"
+
+[dependencies]
+clap = { workspace = true, features = ["derive"] }
+ldb-play.workspace = true
+ldb-cli.workspace = true
+ldb-disc.workspace = true
+ldb-bdnav.workspace = true
+ldb-mmc.workspace = true
+# For key resolution ONLY -- the same `ensure_keys_for` `rip` uses, so the two
+# binaries cannot disagree about whether a disc may be decrypted.
+ldb-disc-cli = { path = "../ldb-disc" }
+serde_json.workspace = true

@@ -1,0 +1,9 @@
+[package]
+name = "ldb-bdnav"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+libc.workspace = true
+
+[build-dependencies]

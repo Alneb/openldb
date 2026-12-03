@@ -1,0 +1,33 @@
+[package]
+name = "ldb-disc"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "The disc as a whole: survey it, walk it, and derive its keys."
+
+[dependencies]
+ldb-hex.workspace = true
+ldb-scsi.workspace = true
+ldb-mmc.workspace = true
+ldb-udf.workspace = true
+ldb-aacs.workspace = true
+ldb-css.workspace = true
+# For the `.svm` header on a BD+ disc: the build date IS the version, and it is
+# the only thing the disc says about how hard it will be.
+ldb-bdplus.workspace = true
+# For the 24-bit selector MakeMKV files a disc under in its own key cache:
+# computable from Unit_Key_RO.inf, which this crate already reads.
+ldb-hkd.workspace = true
+ldb-keystore.workspace = true
+sha1.workspace = true
+# A BD-J JAR is a ZIP of deflated class files; the workspace zlib-rs backend
+# inflates them so the playlist ids in the bytecode can be harvested.
+flate2.workspace = true
+# Only for `rip::free_bytes`: `statvfs`, so a rip can say "this title needs
+# 5.1 GiB and the destination has 1.4" BEFORE reading a gigabyte off the disc.
+# Rust's std has no free-space call.
+libc.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

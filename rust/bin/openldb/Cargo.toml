@@ -1,0 +1,25 @@
+[package]
+name = "openldb-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "openldb"
+path = "src/main.rs"
+
+[dependencies]
+clap = { workspace = true, features = ["derive"] }
+ldb-cli = { path = "../../crates/ldb-cli" }
+ldb-openldb = { path = "../../crates/ldb-openldb" }
+ldb-ensure = { path = "../../crates/ldb-ensure" }
+ldb-keystore = { path = "../../crates/ldb-keystore" }
+ldb-sdf-cli = { path = "../ldb-sdf" }
+ldb-sdftool-cli = { path = "../ldb-sdftool" }
+ldb-hkd-cli = { path = "../ldb-hkd" }
+ldb-aacs-cli = { path = "../ldb-aacs" }
+ldb-disc-cli = { path = "../ldb-disc" }
+ldb-net-bin = { path = "../ldb-net" }
+ldb-disc = { path = "../../crates/ldb-disc" }
+serde_json = { workspace = true }

@@ -1,0 +1,16 @@
+[package]
+name = "ldb-udf"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "A read-only UDF (ECMA-167 / OSTA UDF) reader over a sector source."
+
+# Deliberately NO dependency on ldb-scsi. This crate is a pure parser: it never
+# talks to a drive, which is what lets the whole filesystem layer be tested
+# against a synthetic image with no hardware and replayed from a capture
+# offline. The drive-backed `SectorSource` lives in the disc layer, where the
+# readiness token (`ReadyDrive`) already is.
+[dependencies]
+thiserror.workspace = true
+serde.workspace = true

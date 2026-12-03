@@ -1,0 +1,17 @@
+[package]
+name = "ldb-ensure"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+ldb-cli.workspace = true
+ldb-openldb.workspace = true
+ldb-keystore.workspace = true
+ldb-aacs.workspace = true
+ldb-net.workspace = true
+ldb-sdf-cli = { path = "../../bin/ldb-sdf" }
+ldb-hkd-cli = { path = "../../bin/ldb-hkd" }
+ldb-net-bin = { path = "../../bin/ldb-net" }
+
+[dev-dependencies]
+serde_json.workspace = true

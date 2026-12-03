@@ -1,0 +1,14 @@
+[package]
+name = "ldb-mmc"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "The MMC layer: plain reads, capacity, profiles, and the enforcement verdict."
+
+[dependencies]
+ldb-scsi.workspace = true
+ldb-udf.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

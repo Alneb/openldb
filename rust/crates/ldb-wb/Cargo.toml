@@ -1,0 +1,22 @@
+[package]
+name = "ldb-wb"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Offline model of makemkvcon 1.18.4's whitebox op engine (func_0038de60): ANF-reduced table banks, the 40-round fold/core/squeeze primitives, the 18-step store op, the walk gate, and the HKD decode/unwrap recipes. No emulator, no process, no key material."
+
+[features]
+# The walk17 driver model embeds the 1.17.6 driver blobs
+# (walk17_{code,meta,rodata}.bin), which are decoded payload and therefore
+# not published. Enable this feature to build/test the module locally.
+walk17-blobs = []
+# The bounded 1.18.4 dispatcher/gate VM embeds walk184gate_{code,meta,
+# rodata,data,va}.bin (decoded payload, not published).
+walk184gate-blobs = []
+
+[dependencies]
+ldb-wbgen = { path = "../ldb-wbgen" }
+
+[dev-dependencies]
+serde_json.workspace = true

@@ -1,0 +1,23 @@
+{
+  "format": {
+    "id": "openldb/1",
+    "file": "drives",
+    "source_kind": "derived",
+    "mutability": "grows",
+    "what": "One entry per physical drive that has been opened. This is the only file that changes: it grows by exactly one entry per drive anybody plugs in, and never rewrites the entries already there.",
+    "relationship_to_sealed": "An overlay, not a replacement. A record unsealed here stays in openldb-sealed.json as ciphertext, so any reader can redo the decryption and check it against the sealed SHA-1.",
+    "companions": [
+      "openldb-core.json",
+      "openldb-sealed.json"
+    ]
+  },
+  "provenance": {
+    "drives": "@@COMPUTED@@"
+  },
+  "how_to_add_one": [
+    "python3 python/libredrive/capture-kit/probe-drive.py /dev/sr0 -o <dir>",
+    "python3 python/libredrive/ingest.py",
+    "python3 python/libredrive/openldb.py build -o data/libredrive/openldb"
+  ],
+  "drives": "@@COMPUTED@@"
+}

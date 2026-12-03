@@ -1,0 +1,12 @@
+[package]
+name = "ldb-keydump"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Targeted ptrace tracer: run makemkvcon and read the AACS keys at the engine boundaries -- what gdb's cap_seed_vuk does, as one small static binary, no gdb."
+
+[dependencies]
+ldb-hkd.workspace = true
+libc.workspace = true
+thiserror.workspace = true

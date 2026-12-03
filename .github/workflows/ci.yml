@@ -1,0 +1,85 @@
+name: ci
+
+# The public repository is the Rust toolchain. It deliberately does not carry
+# the Python laboratory, the research corpus under data/ (sdf.bin, the derived
+# dataset, drive captures, a retail-disc skeleton), any private key store, or
+# docs/memory (session logs, transcripts and topic notes), so this workflow
+# runs the build and the test set that is data-free by construction.
+#
+# It is NOT the maintainer gate. The corpus-backed suites
+# (ldb-disc, ldb-libredrive, ldb-evm1, ldb-openldb, ldb-sdf, ldb-ensure, ldb-net,
+# ldb-unwrap) need that corpus; run them from a private checkout with
+# LDB_STRICT_FIXTURES=1, as docs/INSTALL.md describes.
+# `ldb-scsi` is in this data-free set: its three replay tests skip loudly when
+# their captures are absent.
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  build-and-test:
+    name: build and data-free tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: System dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake pkg-config clang libclang-dev libbluray-dev
+
+      - name: Rust 1.85+
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust -> target
+
+      - name: Build the workspace and every test target
+        working-directory: rust
+        run: cargo build --workspace --all-targets --release
+
+      # Data-free by construction: these packages' tests use inline vectors,
+      # committed small fixtures, or skip loudly when a licensed artefact is
+      # absent. The corpus-backed packages named in the header are excluded.
+      - name: Data-free Rust test set
+        working-directory: rust
+        run: |
+          cargo test --release --no-fail-fast \
+            -p ldb-udf -p ldb-mmc -p ldb-ec -p ldb-hex \
+            -p ldb-keystore -p ldb-keydump -p ldb-hkd -p ldb-hkd-cli \
+            -p ldb-css -p ldb-bdplus -p ldb-aacs -p ldb-scsi \
+            -p ldb -p ldb-cli -p ldb-play -p ldb-bdnav -p ldb-blues -p ldb-wb \
+            -- --nocapture
+
+      - name: Confirm the tree is Rust-only and carries no key material
+        run: |
+          if git ls-files -- 'python/*' 'data/*' 'makemkv/*' 'whitebox/*' \
+                 'sdf/*' 'bin/*' 'build/*' 'docs/memory/*' 'docs/reference/*' \
+                 'docs/libredrive/*' 'docs/keystore/*' 'docs/makemkv/*' \
+                 'docs/disc/*' 'docs/spec/*' \
+               | grep -q .; then
+            echo "::error::a non-Rust path is tracked; the public tree is the Rust toolchain only"
+            exit 1
+          fi
+          if git ls-files | grep -Ei '(^|/)(keydb\.cfg|keystore\.json|_private_data[^/]*|keys17[^/]*|hkd_decoded[^/]*|\.publish-secrets|wb_vectors_184\.json)$|(^|/)ldb-wb/src/tables\.rs$|(^|/)walk(17|184gate)_.*\.bin$|\.vuk$|\.jsonl$'; then
+            echo "::error::a key store, catalogue, captured key dump or vendor table is tracked"
+            exit 1
+          fi

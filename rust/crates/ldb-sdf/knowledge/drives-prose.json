@@ -1,0 +1,10 @@
+{
+  "autodetect_note": "This is the SDF name salt, codegen_get(0x400). It is PUBLIC INQUIRY/ATA data, not a secret -- which is the single fact that makes offline decryption possible at all.",
+  "name_addressed_rule": "name = SHA1(user_name)[0:16] || autodetect_string; on a miss the buffer is stripped back to the previous ':' and retried, so a drive matches by the LONGEST prefix that has a record",
+  "wire_source_kind": "derived",
+  "wire_produced_by": "python/libredrive/openldb.py :: _wire_sequences (evm1 emulator)",
+  "wire_note": "Recovered by running THIS record's own program offline, against a synthetic drive, with every write intercepted. The bytes are the record's -- the runtime mask splice included -- not a hardcoded blob.",
+  "wire_safety": "The unlock is a vendor WRITE to drive firmware state. It is volatile RAM-only microcode (gone at the next power cycle, not a flash), but it still must never be sent without an explicit human confirmation. See core.host_behaviour.unlock.safety_protocol.",
+  "wire_settle_why": "read the microcode window; the drive is settled before each vendor transaction, exactly as the capture does",
+  "wire_entry_probe_note": "every entry point this record declares, dry-run offline against a synthetic drive with all writes intercepted. `wrote: true` marks the entries that would touch the drive."
+}

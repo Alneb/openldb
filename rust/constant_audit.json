@@ -1,0 +1,226 @@
+[
+  {
+    "label": "aacs/AACS_CONTENT_IV",
+    "file": "crates/ldb-aacs/src/crypto.rs",
+    "mutation": "0x0b, 0xa0, 0xf8, 0xdd -> 0x0b, 0xa0, 0xf8, 0xdc",
+    "why": "one byte of the IV, the exact shape of the bug this audit exists for",
+    "verdict": "caught",
+    "detail": "a test failed: 2 (a_frozen_aligned_unit_decrypts_to_the_frozen_plaintext, the_content_iv_agrees_with_libaacs_when_libaacs_is_installed)"
+  },
+  {
+    "label": "aacs/VERIFICATION_PREFIX",
+    "file": "crates/ldb-aacs/src/crypto.rs",
+    "mutation": "[0x01, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEF] -> [0x01, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEE]",
+    "why": "one byte of the value a decryption is CHECKED against",
+    "verdict": "caught",
+    "detail": "a test failed: 1 (a_correct_media_key_is_recognised_by_its_verification_data)"
+  },
+  {
+    "label": "aacs/ALIGNED_UNIT",
+    "file": "crates/ldb-aacs/src/crypto.rs",
+    "mutation": "ALIGNED_UNIT: usize = 6144 -> ALIGNED_UNIT: usize = 6160",
+    "why": "the unit the cipher is applied over",
+    "verdict": "caught",
+    "detail": "a test failed: 7 (a_bounded_read_ends_on_a_whole_aligned_unit, a_frozen_aligned_unit_decrypts_to_the_frozen_plaintext, a_wrong_unit_key_does_not_reproduce_the_plaintext)"
+  },
+  {
+    "label": "aacs/SOURCE_PACKET",
+    "file": "crates/ldb-aacs/src/crypto.rs",
+    "mutation": "SOURCE_PACKET: usize = 192 -> SOURCE_PACKET: usize = 188",
+    "why": "192 vs the bare TS 188 -- the classic confusion",
+    "verdict": "caught",
+    "detail": "a test failed: 1 (the_frozen_unit_validates_as_transport_stream_under_the_right_key)"
+  },
+  {
+    "label": "aacs/CLEAR_PREFIX",
+    "file": "crates/ldb-aacs/src/crypto.rs",
+    "mutation": "CLEAR_PREFIX: usize = 16 -> CLEAR_PREFIX: usize = 8",
+    "why": "how much of each unit is left in the clear",
+    "verdict": "caught",
+    "detail": "a test failed: 13 (a_decrypted_unit_no_longer_claims_to_be_encrypted, a_frozen_aligned_unit_decrypts_to_the_frozen_plaintext, a_wrong_unit_key_does_not_reproduce_the_plaintext)"
+  },
+  {
+    "label": "aacs/TS_SYNC",
+    "file": "crates/ldb-aacs/src/crypto.rs",
+    "mutation": "TS_SYNC: u8 = 0x47 -> TS_SYNC: u8 = 0x46",
+    "why": "the byte every verification looks for",
+    "verdict": "caught",
+    "detail": "a test failed: 1 (the_frozen_unit_validates_as_transport_stream_under_the_right_key)"
+  },
+  {
+    "label": "aacs/CPI_MASK",
+    "file": "crates/ldb-aacs/src/crypto.rs",
+    "mutation": "CPI_MASK: u8 = 0xC0 -> CPI_MASK: u8 = 0x80",
+    "why": "which bits say a unit is encrypted -- half of them and 01-flagged units pass as clear",
+    "verdict": "caught",
+    "detail": "a test failed: 8 (a_decrypted_unit_no_longer_claims_to_be_encrypted, decrypt_stream_equals_unit_by_unit_decryption, on_a_disc::a_key_is_judged_on_a_stream_that_opens_encrypted)"
+  },
+  {
+    "label": "aacs/BDAV_TIMECODE",
+    "file": "crates/ldb-aacs/src/crypto.rs",
+    "mutation": "BDAV_TIMECODE: usize = 4 -> BDAV_TIMECODE: usize = 5",
+    "why": "where the sync byte is looked for before a unit is deciphered",
+    "verdict": "caught",
+    "detail": "a test failed: 5 (a_decrypted_unit_no_longer_claims_to_be_encrypted, decrypt_stream_equals_unit_by_unit_decryption, on_a_disc::a_key_is_judged_on_a_stream_that_opens_encrypted)"
+  },
+  {
+    "label": "libredrive/NAMED_RECORD_KEY",
+    "file": "crates/ldb-libredrive/src/addressing.rs",
+    "mutation": "NAMED_RECORD_KEY: u16 = 0x003 -> NAMED_RECORD_KEY: u16 = 0x004",
+    "why": "which record type a name may address -- 4 is the dictionaries",
+    "verdict": "caught",
+    "detail": "a test failed: 2 (drives_is_byte_identical_including_the_emulated_wire_sequences, the_name_route_is_an_addition_the_seed_route_cannot_make)"
+  },
+  {
+    "label": "openldb/IV",
+    "file": "crates/ldb-openldb/src/container.rs",
+    "mutation": "0x6a, 0x05, 0x0f, 0x78,\n]; -> 0x6a, 0x05, 0x0f, 0x79,\n];",
+    "why": "one byte of the container IV",
+    "verdict": "caught",
+    "detail": "a test failed: 26 (a_corrupt_transcript_degrades_to_re_identifying_rather_than_failing, a_disabled_cache_stores_nothing_and_finds_nothing, a_non_physical_backend_is_never_cached)"
+  },
+  {
+    "label": "openldb/REC_SIZE",
+    "file": "crates/ldb-openldb/src/container.rs",
+    "mutation": "REC_SIZE: usize = 48 -> REC_SIZE: usize = 40",
+    "why": "the record stride -- a wrong stride reads a neighbouring field",
+    "verdict": "caught",
+    "detail": "a test failed: 23 (a_corrupt_transcript_degrades_to_re_identifying_rather_than_failing, a_disabled_cache_stores_nothing_and_finds_nothing, a_non_physical_backend_is_never_cached)"
+  },
+  {
+    "label": "openldb/UNIT",
+    "file": "crates/ldb-openldb/src/container.rs",
+    "mutation": "UNIT: usize = 16 -> UNIT: usize = 8",
+    "why": "the AES block quantum",
+    "verdict": "caught",
+    "detail": "a test failed: 26 (a_corrupt_transcript_degrades_to_re_identifying_rather_than_failing, a_disabled_cache_stores_nothing_and_finds_nothing, a_non_physical_backend_is_never_cached)"
+  },
+  {
+    "label": "css/SCRAMBLED_FROM",
+    "file": "crates/ldb-css/src/lib.rs",
+    "mutation": "SCRAMBLED_FROM: usize = 0x80 -> SCRAMBLED_FROM: usize = 0x84",
+    "why": "where the keystream starts -- affects 4 bytes of 2048, an invisible slice",
+    "verdict": "caught",
+    "detail": "a test failed: 1 (a_scrambled_sector_descrambles_to_what_libdvdcss_produces)"
+  },
+  {
+    "label": "css/DISC_KEY_ENTRIES",
+    "file": "crates/ldb-css/src/lib.rs",
+    "mutation": "DISC_KEY_ENTRIES: usize = 409 -> DISC_KEY_ENTRIES: usize = 408",
+    "why": "one entry short: the last player-key position is never tried",
+    "verdict": "caught",
+    "detail": "a test failed: 1 (a_disc_key_block_shorter_than_2045_bytes_is_rejected_as_short)"
+  },
+  {
+    "label": "css/PACK_START",
+    "file": "crates/ldb-css/src/lib.rs",
+    "mutation": "[0x00, 0x00, 0x01, 0xBA] -> [0x00, 0x00, 0x01, 0xBB]",
+    "why": "the pack start code that makes the filesystem ineligible",
+    "verdict": "caught",
+    "detail": "a test failed: 3 (a_real_pack_start_code_is_recognised_and_a_near_miss_is_not, one_agreeing_sector_is_not_enough_and_two_are, the_three_header_stream_types_are_never_attacked)"
+  },
+  {
+    "label": "css/VARIANTS",
+    "file": "crates/ldb-css/src/auth.rs",
+    "mutation": "VARIANTS: usize = 32 -> VARIANTS: usize = 31",
+    "why": "one drive variant never tried",
+    "verdict": "caught",
+    "detail": "did not compile"
+  },
+  {
+    "label": "css/SECRET",
+    "file": "crates/ldb-css/src/auth.rs",
+    "mutation": "[0x55, 0xD6, 0xC4, 0xC5, 0x28] -> [0x55, 0xD6, 0xC4, 0xC5, 0x29]",
+    "why": "one byte of the authentication secret",
+    "verdict": "caught",
+    "detail": "a test failed: 1 (crypt_key_matches_libdvdcss_for_every_variant)"
+  },
+  {
+    "label": "css/BITS",
+    "file": "crates/ldb-css/src/auth.rs",
+    "mutation": "BITS: usize = 30 -> BITS: usize = 29",
+    "why": "the LFSR width",
+    "verdict": "caught",
+    "detail": "a test failed: 3 (a_key1_no_variant_produces_is_rejected, crypt_key_matches_libdvdcss_for_every_variant, find_variant_recovers_the_variant_that_produced_a_key1)"
+  },
+  {
+    "label": "css/UNSCRAMBLED_STREAM_IDS",
+    "file": "crates/ldb-css/src/crack.rs",
+    "mutation": "[0xbb, 0xbe, 0xbf] -> [0xba, 0xbe, 0xbf]",
+    "why": "which stream ids are known-plaintext for the crack",
+    "verdict": "caught",
+    "detail": "a test failed: 1 (the_three_header_stream_types_are_never_attacked)"
+  },
+  {
+    "label": "css/AGREEMENTS_REQUIRED",
+    "file": "crates/ldb-css/src/crack.rs",
+    "mutation": "AGREEMENTS_REQUIRED: usize = 2 -> AGREEMENTS_REQUIRED: usize = 1",
+    "why": "how many independent agreements before a cracked key is believed",
+    "verdict": "caught",
+    "detail": "a test failed: 1 (one_agreeing_sector_is_not_enough_and_two_are)"
+  },
+  {
+    "label": "bdplus/MEMORY_SIZE",
+    "file": "crates/ldb-bdplus/src/dlx.rs",
+    "mutation": "MEMORY_SIZE: usize = 0x40_0000 -> MEMORY_SIZE: usize = 0x20_0000",
+    "why": "the VM's address space",
+    "verdict": "caught",
+    "detail": "a test failed: 8 (seed_00000001, seed_12345678, seed_5a5a5a5a)"
+  },
+  {
+    "label": "bdplus/START_ADDR",
+    "file": "crates/ldb-bdplus/src/dlx.rs",
+    "mutation": "START_ADDR: u32 = 0x1000 -> START_ADDR: u32 = 0x1004",
+    "why": "where the VM begins executing",
+    "verdict": "caught",
+    "detail": "a test failed: 1 (content_code_is_entered_at_0x1000_and_everything_below_is_scratch)"
+  },
+  {
+    "label": "bdplus/WATCHDOG_RELOAD",
+    "file": "crates/ldb-bdplus/src/dlx.rs",
+    "mutation": "WATCHDOG_RELOAD: i32 = 0xFA0 -> WATCHDOG_RELOAD: i32 = 0xFA1",
+    "why": "the watchdog period",
+    "verdict": "caught",
+    "detail": "a test failed: 1 (a_break_gives_the_machine_exactly_four_thousand_more_instructions)"
+  },
+  {
+    "label": "bdplus/SUPPORTED_GENERATION",
+    "file": "crates/ldb-bdplus/src/svm.rs",
+    "mutation": "SUPPORTED_GENERATION: usize = 3 -> SUPPORTED_GENERATION: usize = 2",
+    "why": "which BD+ generation is accepted",
+    "verdict": "caught",
+    "detail": "a test failed: 2 (generations_above_three_are_flagged_as_beyond_the_reference, the_header_fields_are_where_the_reference_reads_them)"
+  },
+  {
+    "label": "bdplus/HEADER_LEN",
+    "file": "crates/ldb-bdplus/src/svm.rs",
+    "mutation": "HEADER_LEN: usize = 0x18 -> HEADER_LEN: usize = 0x1C",
+    "why": "the SVM header size",
+    "verdict": "caught",
+    "detail": "a test failed: 3 (a_break_gives_the_machine_exactly_four_thousand_more_instructions, a_content_code_header_is_twenty_four_bytes_and_the_body_follows_it, content_code_is_entered_at_0x1000_and_everything_below_is_scratch)"
+  },
+  {
+    "label": "bdplus/MIN_AES_KEYS",
+    "file": "crates/ldb-bdplus/src/config.rs",
+    "mutation": "MIN_AES_KEYS: usize = 7 -> MIN_AES_KEYS: usize = 6",
+    "why": "how many AES keys a config must carry",
+    "verdict": "caught",
+    "detail": "a test failed: 1 (a_player_image_needs_seven_aes_keys_and_six_will_not_do)"
+  },
+  {
+    "label": "dvd/VIDEO carriage",
+    "file": "crates/ldb-disc/src/rip.rs",
+    "mutation": "PsCarriage::Elementary(0xE0) -> PsCarriage::PrivateSubstream(0xE0)",
+    "why": "the namespace confusion that cost every DVD rip its video label",
+    "verdict": "caught",
+    "detail": "a test failed: 3 (a_dvd_audio_slot_becomes_its_substream_id, a_dvd_track_the_vob_lacks_is_dropped_and_an_extra_one_is_kept, the_dvd_video_track_joins_to_what_ffprobe_actually_reports)"
+  },
+  {
+    "label": "dvd/SUBPICTURE carriage",
+    "file": "crates/ldb-disc/src/rip.rs",
+    "mutation": "PsCarriage::PrivateSubstream(0x20) -> PsCarriage::Elementary(0x20)",
+    "why": "the same confusion, the other way",
+    "verdict": "caught",
+    "detail": "a test failed: 2 (a_dvd_audio_slot_becomes_its_substream_id, every_declared_subtitle_survives_when_the_probe_covers_the_file)"
+  }
+]

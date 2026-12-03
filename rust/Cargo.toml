@@ -1,0 +1,129 @@
+# The Rust port of this project's RUNTIME tools.
+#
+# Layout rule (the user's, and it is load-bearing): every piece of behaviour lives
+# in a library crate; the binaries under bin/ contain nothing but argument parsing
+# and output formatting. If a binary needs a decision made, that decision belongs
+# in a library function it calls -- so any other program can make the same one.
+#
+# See docs/REFACTOR-rust-port.md for why this exists and what it deliberately
+# does NOT port (Ghidra drivers, the white-box DCA work, the trace tooling).
+[workspace]
+resolver = "2"
+members = [
+    "crates/ldb-scsi",
+    "crates/ldb-openldb",
+    "crates/ldb-ensure",
+    "crates/ldb-libredrive",
+    "bin/ldb-disc",
+    "crates/ldb-evm1",
+    "crates/ldb-sdf",
+    "bin/ldb-sdf",
+    "bin/ldb-aacs",
+    "crates/ldb-udf",
+    "crates/ldb-aacs",
+    "crates/ldb-mmc",
+    "crates/ldb-keystore",
+    "crates/ldb-disc",
+    "crates/ldb-blues",
+    "crates/ldb-bdnav",
+    "crates/ldb-play",
+    "crates/ldb-css",
+    "crates/ldb-bdplus",
+    "crates/ldb-cli",
+    "crates/ldb",
+    "crates/ldb-keydump",
+    "bin/ldb-keydump",
+    "crates/ldb-hkd",
+    "crates/ldb-wb",
+    "crates/ldb-wbgen",
+    "bin/ldb-wbgen",
+    "bin/ldb-hkd",
+    "crates/ldb-unwrap",
+    "crates/ldb-ec",
+    "crates/ldb-hex",
+    "crates/ldb-net",
+    "bin/ldb-net",
+    "bin/ldb-sdftool",
+    "bin/openldb",
+    "bin/openldb-play",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+# The code in this repository -- everything we wrote -- is GPL-3.0-or-later.
+#
+# The BD-J server jar is the one dependency that is not ours. Measured by
+# reading each of its 986 source files' headers: 676 are libbluray's BD-J stack
+# (VideoLAN, LGPL-2.1), 80 are OpenJDK (GPLv2-only WITH the Classpath
+# exception), and only blues/impl/control/hdmv are MakeMKV's own. An earlier
+# note here said "858 of 986 are OpenJDK GPLv2-only"; that came from a keyword
+# heuristic that swept up every LGPL header, and is corrected in
+# docs/LICENSING.md. The jar runs as a SEPARATE PROCESS over a socket, so
+# carrying it is aggregation, not combination -- so EMBEDDING IS THE DEFAULT.
+# `ldb-blues/no-embed-blues` opts out and locates an installed jar instead.
+license = "GPL-3.0-or-later"
+
+[workspace.dependencies]
+# Container crypto. AES-128-CBC, SHA-1 checksums, zlib/raw-deflate blobs.
+aes = "0.8"
+cbc = { version = "0.1", features = ["alloc"] }
+sha1 = "0.10"
+sha2 = "0.10"
+# `zlib-rs` (the pure-Rust zlib-ng rewrite), NOT the default miniz_oxide backend.
+# Two container features REQUIRE it and are absent from miniz_oxide:
+#   * Decompress::new_with_window_bits(false, 15)  -- raw deflate, windowBits=-15
+#   * Decompress::set_dictionary(..)               -- the 0xFE preset-dictionary blobs
+# Picking a C zlib (`zlib`/`zlib-ng`) would work too but would add a C dependency
+# to a binary that is otherwise self-contained apart from unicorn.
+flate2 = { version = "1.1", default-features = false, features = ["zlib-rs"] }
+
+# The dataset is JSON and the CLIs emit JSON. `preserve_order` matters: the
+# builder must reproduce Python's dict-insertion order byte for byte.
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+
+clap = { version = "4", features = ["derive"] }
+# Only for `_despecify`: openldb.py strips `session-NNN` narrative from every
+# string at emit time, and `test_openldb.py` walks the emitted files asserting
+# none survives. Five regexes hand-rolled in Rust would be five chances to
+# differ silently from the Python that owns the rule.
+regex = "1"
+thiserror = "2"
+libc = "0.2"
+
+# The evm1 VM. MUST be `unicorn-engine` (Unicorn 2.x, the project's own in-tree
+# binding), NOT the similarly named `unicorn` crate, which binds Unicorn 1.x via
+# libunicorn-sys. evm1.py runs on unicorn 2.1.4; matching the engine generation is
+# what makes the differential tests measure OUR port rather than an emulator delta.
+# `default-features = false` drops the other nine architectures: an evm1 record is
+# ARM Thumb-2 and nothing else, so building x86/mips/ppc/... is pure cost. Static
+# linking is the default here -- `dynamic_linkage` is an opt-in feature we do not set,
+# so the shipped binary carries unicorn inside it and needs no libunicorn.so.
+unicorn-engine = { version = "2.1.5", default-features = false, features = ["arch_arm", "arch_x86"] }
+
+ldb-ec = { path = "crates/ldb-ec" }
+ldb-hex = { path = "crates/ldb-hex" }
+ldb-unwrap = { path = "crates/ldb-unwrap" }
+ldb-scsi = { path = "crates/ldb-scsi" }
+ldb-openldb = { path = "crates/ldb-openldb" }
+ldb-ensure = { path = "crates/ldb-ensure" }
+ldb-libredrive = { path = "crates/ldb-libredrive" }
+ldb-evm1 = { path = "crates/ldb-evm1" }
+ldb-net = { path = "crates/ldb-net" }
+ldb-sdf = { path = "crates/ldb-sdf" }
+ldb-udf = { path = "crates/ldb-udf" }
+ldb-aacs = { path = "crates/ldb-aacs" }
+ldb-keydump = { path = "crates/ldb-keydump" }
+ldb-hkd = { path = "crates/ldb-hkd" }
+ldb-blues = { path = "crates/ldb-blues" }
+ldb-bdnav = { path = "crates/ldb-bdnav" }
+ldb-play = { path = "crates/ldb-play" }
+ldb-css = { path = "crates/ldb-css" }
+ldb-bdplus = { path = "crates/ldb-bdplus" }
+ldb-mmc = { path = "crates/ldb-mmc" }
+ldb-keystore = { path = "crates/ldb-keystore" }
+ldb-disc = { path = "crates/ldb-disc" }
+ldb-cli = { path = "crates/ldb-cli" }
+ldb = { path = "crates/ldb" }

@@ -1,0 +1,16 @@
+[package]
+name = "ldb-sdftool-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+clap = { workspace = true, features = ["derive"] }
+ldb-cli = { path = "../../crates/ldb-cli" }
+ldb-libredrive = { path = "../../crates/ldb-libredrive" }
+ldb-openldb = { workspace = true }
+ldb-scsi = { path = "../../crates/ldb-scsi" }

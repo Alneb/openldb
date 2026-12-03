@@ -1,0 +1,33 @@
+[package]
+name = "ldb-blues"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "The host half of MakeMKV's BD-J emulation protocol: drive a JVM running blues.Main."
+
+[dependencies]
+thiserror.workspace = true
+# Only for `O_NOFOLLOW`: on the temp files this crate writes beside the jar and
+# its policy, and on `DirHost`'s opens, so a symlink cannot be swapped in
+# between the `lstat` check and the open. The flag is the one part of the open
+# that std does not expose.
+libc.workspace = true
+# The scan result is reported as JSON by `openldb disc bdj`.
+serde = { workspace = true }
+
+# The BD-J server is compiled from its own GPLv2 sources at build time and
+# embedded; flate2 is for the jar's gzipped class resources. A BUILD dependency,
+# so nothing is added to the shipped binary but the jar itself.
+[features]
+# Do NOT compile and embed the BD-J server jar.
+#
+# Embedding is the default: the jar runs as a separate process reached over a
+# socket, so carrying it is aggregation rather than a combined work, and its
+# complete corresponding source travels inside it. This opts out for anyone who
+# would rather build a jar-free binary and point at an installed blues.jar --
+# `JvmSetup::locate` finds one exactly as it did before embedding existed.
+no-embed-blues = []
+
+[build-dependencies]
+flate2.workspace = true

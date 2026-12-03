@@ -1,0 +1,13 @@
+[package]
+name = "ldb-unwrap"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Static offline unwrapper for MakeMKV's HKD key cache: runs MakeMKV's own key transform (from a shrunk warm-core image) under Unicorn to turn a cached encrypted record + the disc's encrypted unit key into the clear AACS key. No MakeMKV process, no drive."
+
+[dependencies]
+unicorn-engine.workspace = true
+thiserror.workspace = true
+serde_json.workspace = true
+ldb-hkd.workspace = true

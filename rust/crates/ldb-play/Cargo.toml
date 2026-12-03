@@ -1,0 +1,32 @@
+[package]
+name = "ldb-play"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Play a disc's own menus: libbluray driven from a decrypting reader."
+
+# THE reason this crate is separate from ldb-disc: `ldb-bdnav` links libbluray
+# through pkg-config, and its build script PANICS when libbluray-devel is not
+# installed. While the player lived inside the ldb-disc command tree, that made
+# libbluray a hard build dependency of `openldb` -- a command-line tool that has
+# no business needing a Blu-ray playback library to print a title list.
+[dependencies]
+ldb-bdnav.workspace = true
+ldb-cli.workspace = true
+ldb-scsi.workspace = true
+ldb-mmc.workspace = true
+ldb-udf.workspace = true
+ldb-aacs.workspace = true
+ldb-disc.workspace = true
+# PNG frames for the headless sink: zlib-rs through flate2, already in the
+# workspace for the containers, so no new C dependency.
+flate2.workspace = true
+# The mpv IPC bridge: mpv speaks JSON lines over its Unix socket, and the
+# `script-message` this player sends is JSON. Already a workspace dependency.
+serde_json.workspace = true
+
+[dev-dependencies]
+# The socket test parses the command the daemon writes, so it has to see the
+# same JSON the library does (integration tests do not inherit dependencies).
+serde_json.workspace = true

@@ -1,0 +1,10 @@
+[package]
+name = "ldb-css"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "CSS: the DVD-Video content scrambling system, and the key ladder above it."
+
+[dependencies]
+thiserror.workspace = true

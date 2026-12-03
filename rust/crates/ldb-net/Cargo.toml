@@ -1,0 +1,19 @@
+[package]
+name = "ldb-net"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+# The payloads are gzip-framed; the workspace already pins the zlib-rs backend.
+flate2.workspace = true
+# Pure-Rust TLS. MakeMKV uses libcurl, but the protocol is a plain GET -- what
+# matters is reproducing the REQUEST, not the C library that sends it.
+ureq = { version = "2", default-features = false, features = ["tls", "gzip"] }
+# The container signature is ECDSA on the AACS curve -- the same curve a
+# compliant drive authenticates with -- so the arithmetic lives in `ldb-ec`
+# and only MakeMKV's own public key stays here.
+ldb-ec.workspace = true
+num-bigint = "0.4"
+sha1.workspace = true

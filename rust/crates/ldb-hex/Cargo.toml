@@ -1,0 +1,9 @@
+[package]
+name = "ldb-hex"
+description = "Hex encoding and decoding, once, for the whole workspace"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]

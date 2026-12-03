@@ -1,0 +1,24 @@
+[package]
+name = "ldb"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "One dependency for a program that wants to read a drive, a disc, and its keys."
+
+[dependencies]
+ldb-scsi.workspace = true
+ldb-openldb.workspace = true
+ldb-evm1.workspace = true
+ldb-libredrive.workspace = true
+ldb-mmc.workspace = true
+ldb-udf.workspace = true
+ldb-aacs.workspace = true
+ldb-keystore.workspace = true
+ldb-disc.workspace = true
+ldb-sdf.workspace = true
+
+# The differential suite compares values across layers and needs a JSON reader
+# to check the store's hand-written layout against serde's own document.
+[dev-dependencies]
+serde_json.workspace = true

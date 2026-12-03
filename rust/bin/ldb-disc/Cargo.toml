@@ -1,0 +1,33 @@
+[package]
+name = "ldb-disc-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "ldb-disc: the drive, the disc, its filesystem, and LibreDrive."
+
+
+[dependencies]
+ldb-scsi.workspace = true
+ldb-openldb.workspace = true
+ldb-ensure.workspace = true
+ldb-libredrive.workspace = true
+ldb-cli.workspace = true
+ldb-mmc.workspace = true
+ldb-udf.workspace = true
+ldb-aacs.workspace = true
+# BD+: the conversion table that makes a BD+ rip playable instead of corrupt.
+ldb-bdplus.workspace = true
+ldb-keystore.workspace = true
+ldb-disc.workspace = true
+# `disc bdj` runs the disc's own BD-J in a JVM to learn what each title plays.
+ldb-blues.workspace = true
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+libc.workspace = true
+
+# Library only. The single entry point is `openldb`; this crate holds the
+# command declarations and the dispatch it nests.
+[lib]
+path = "src/lib.rs"
