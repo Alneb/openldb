@@ -18,6 +18,7 @@ pub mod ifo;
 pub mod index;
 pub mod mobj;
 pub mod mpls;
+pub mod retime;
 pub mod rip;
 pub mod titles;
 pub mod tracks;

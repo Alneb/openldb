@@ -179,6 +179,10 @@ pub enum Command {
         /// Write the streams and skip the mux even if ffmpeg is present.
         #[arg(long)]
         no_mux: bool,
+        /// Leave the keys out of the text record written beside the rip. By
+        /// default it holds them, so the disc can be opened again.
+        #[arg(long)]
+        no_key_record: bool,
         #[command(flatten)]
         keys: KeyArgs,
     },
@@ -652,6 +656,7 @@ pub fn run(cli: &Cli) -> Result<u8, CliError> {
             min_length,
             keep_streams,
             no_mux,
+            no_key_record,
             keys: k,
         } => ripping::rip(
             cli,
@@ -662,6 +667,7 @@ pub fn run(cli: &Cli) -> Result<u8, CliError> {
             min_length,
             keep_streams,
             no_mux,
+            no_key_record,
             k,
         ),
 
@@ -2027,20 +2033,12 @@ fn brief_langs(langs: &str, tracks: usize) -> String {
 
 /// What this command has to open the disc with, and where it came from.
 ///
-/// Ordered by SUBJECT, not by when each fact was learned: everything about the
-/// disc first, then everything about the keys. The first version interleaved
-/// them -- `[disc]`, `[rip]`, `[disc]`, `[rip]` -- because it printed in the
-/// order the values happened to be read.
+/// The ROUTES only, never a key or the Volume ID.
 fn describe_keys(tag: &str, keys: &ldb_disc::extract::Keys) {
     if !keys.decrypt {
         say(tag, "--raw: content is written as it sits on the disc");
         return;
     }
-    // -- what the DISC is ------------------------------------------------
-    if let Some(v) = keys.stored.as_ref().and_then(|r| r.vid.as_ref()) {
-        say("disc", format!("VID {v}"));
-    }
-
     // -- what we have to open it with -------------------------------------
     let mut source: Vec<&str> = Vec::new();
     if keys.unit_key.is_some() {
@@ -2071,22 +2069,8 @@ fn describe_keys(tag: &str, keys: &ldb_disc::extract::Keys) {
             }
         ),
     );
-    // The values themselves, one per line: three 32-character hex strings on
-    // one line is 110 characters and unreadable.
-    if let Some(r) = &keys.stored {
-        if let Some(v) = &r.vuk {
-            say(tag, format!("VUK {v}"));
-        }
-        for (i, k) in r.unit_keys.iter().enumerate() {
-            say(tag, format!("CPS unit key {} {k}", i + 1));
-        }
-    }
-    if let Some(v) = &keys.vuk {
-        say(tag, format!("VUK {}", ldb_disc::hex(v)));
-    }
-    if let Some(k) = &keys.unit_key {
-        say(tag, format!("CPS unit key {}", ldb_disc::hex(k)));
-    }
+    // Never the values: stderr is documented as safe to log. `openldb vuk` is
+    // the command that shows a disc's keys to someone who asked for them.
 }
 
 /// Print an extraction, file by file, then the one line that matters.

@@ -17,6 +17,7 @@ pub(crate) fn rip(
     min_length: &u64,
     keep_streams: &bool,
     no_mux: &bool,
+    no_key_record: &bool,
     k: &KeyArgs,
 ) -> Result<u8, CliError> {
     let (mut vol, keys, family) =
@@ -532,6 +533,7 @@ pipeline fails when it does not run. Pass --yes to rip anyway, knowing what the 
                 &mut vol,
                 &keys,
                 &plan,
+                &clips,
                 &offered,
                 &output,
                 meta.as_deref(),
@@ -619,19 +621,16 @@ pipeline fails when it does not run. Pass --yes to rip anyway, knowing what the 
             let payload = match written.get(clip) {
                 Some(p) => p.clone(),
                 None => {
-                    let total = vol
-                        .resolve(&path)
-                        .map(|e| e.information_length)
-                        .unwrap_or(0);
+                    let (total, extents) = size_and_place(&mut vol, &path);
                     let mut bar =
-                        ldb_disc::rip::Bar::reading(format!("{clip}.m2ts"), total, family).within(
-                            ldb_disc::rip::Whole {
+                        ldb_disc::rip::Bar::reading(format!("{clip}.m2ts"), total, family)
+                            .over(extents)
+                            .within(ldb_disc::rip::Whole {
                                 done_before: bytes,
                                 total: title_total,
                                 index: written.len() + 1,
                                 count: distinct_clips,
-                            },
-                        );
+                            });
                     let got =
                         ldb_disc::extract::file(&mut vol, &path, &file, &keys, |d, _| bar.set(d))
                             .map_err(CliError::Failed)?;
@@ -711,6 +710,7 @@ number; no BD+ table lookup"
                 in_time: *in_time,
                 out_time: *out_time,
                 whole,
+                one_clock: clips.get(clip).is_some_and(ldb_disc::retime::one_clock),
                 payload: got.payload,
             });
 
@@ -854,6 +854,9 @@ number; no BD+ table lookup"
             }
         }
 
+        // Set when only the parts could be written: the joined file the record
+        // would otherwise name does not exist.
+        let mut first_part: Option<PathBuf> = None;
         let (muxed, why) = if cipher {
             (false, ciphertext_sentence(&generation))
         } else if !mux_ok {
@@ -887,6 +890,7 @@ number; no BD+ table lookup"
                     if parts.is_empty() {
                         (false, format!("{e}; and no part muxed either"))
                     } else {
+                        first_part = parts.first().cloned();
                         let names: Vec<String> = parts
                             .iter()
                             .filter_map(|p| p.file_name().map(|f| f.to_string_lossy().to_string()))
@@ -912,7 +916,7 @@ number; no BD+ table lookup"
             // segments at all (an empty plan) has nothing but the name.
             output: match segments.first() {
                 Some(first) if !muxed => first.file.clone(),
-                _ => output.clone(),
+                _ => first_part.unwrap_or_else(|| output.clone()),
             },
             chapters: t.chapters,
             seconds: t.seconds,
@@ -950,7 +954,7 @@ number; no BD+ table lookup"
     // was opened, and what came out. Written on EVERY rip.
     let report = ldb_disc::rip::Report {
         disc: disc_name.clone(),
-        facts: rip_facts(cli, &mut vol, &keys),
+        facts: rip_facts(&mut vol, &keys, !*no_key_record),
         titles: done.clone(),
     };
     let note = out.join(ldb_disc::rip::output_name(&disc_name, 0, "txt").replace("_t00.", "."));
@@ -982,6 +986,17 @@ number; no BD+ table lookup"
         }),
     );
     Ok(if failed > 0 { exit::NEGATIVE } else { exit::OK })
+}
+
+/// A stream file's length and where it lies on the disc, from one lookup.
+fn size_and_place<S: ldb_udf::SectorSource>(
+    vol: &mut ldb_udf::UdfVolume<S>,
+    path: &str,
+) -> (u64, Vec<ldb_udf::DiscExtent>) {
+    match vol.resolve(path) {
+        Ok(e) => (e.information_length, vol.extents(&e)),
+        Err(_) => (0, Vec::new()),
+    }
 }
 
 /// A refusal does not get to leave the chapter file behind: whatever stopped
@@ -1029,10 +1044,13 @@ fn ciphertext_sentence(generation: &ldb_disc::AacsVerdict) -> String {
 /// The keys ARE included. A rip whose keys are only in a store on one machine
 /// is a rip you can lose; the `Report` doc says so plainly so nobody is
 /// surprised by what is in the file.
+///
+/// `--no-key-record` leaves the values out and keeps the route, for a caller
+/// that files the folder somewhere others can read.
 fn rip_facts<S: ldb_udf::SectorSource>(
-    _cli: &Cli,
     vol: &mut ldb_udf::UdfVolume<S>,
     keys: &ldb_disc::extract::Keys,
+    with_keys: bool,
 ) -> Vec<(String, String)> {
     let mut f: Vec<(String, String)> = Vec::new();
     f.push(("volume label".into(), vol.info.volume_identifier.clone()));
@@ -1082,6 +1100,9 @@ fn rip_facts<S: ldb_udf::SectorSource>(
     match &keys.stored {
         Some(r) => {
             f.push(("key route".into(), r.derived_by.clone()));
+            if !with_keys {
+                return f;
+            }
             if let Some(v) = &r.vid {
                 f.push(("volume id".into(), v.clone()));
             }
@@ -1101,10 +1122,14 @@ fn rip_facts<S: ldb_udf::SectorSource>(
                     "key route".into(),
                     "a CPS unit key given on the command line".into(),
                 ));
-                f.push(("CPS unit key 0".into(), ldb_disc::hex(k)));
+                if with_keys {
+                    f.push(("CPS unit key 0".into(), ldb_disc::hex(k)));
+                }
             } else if let Some(v) = &keys.vuk {
                 f.push(("key route".into(), "a VUK given on the command line".into()));
-                f.push(("VUK".into(), ldb_disc::hex(v)));
+                if with_keys {
+                    f.push(("VUK".into(), ldb_disc::hex(v)));
+                }
             } else {
                 f.push((
                     "key route".into(),
@@ -1223,6 +1248,7 @@ fn rip_title_streamed<S: ldb_udf::SectorSource>(
     vol: &mut ldb_udf::UdfVolume<S>,
     keys: &ldb_disc::extract::Keys,
     plan: &[(String, u32, u32)],
+    clips: &std::collections::BTreeMap<String, ldb_disc::clpi::Clpi>,
     offered: &[ldb_disc::tracks::Track],
     output: &std::path::Path,
     meta: Option<&std::path::Path>,
@@ -1323,6 +1349,20 @@ fn rip_title_streamed<S: ldb_udf::SectorSource>(
         ),
     };
 
+    // Every clip onto the title's one clock. Worked out before the muxer starts:
+    // a clip that cannot be placed sends the title down the file path instead.
+    let mut clock = ldb_disc::retime::TitleClock::default();
+    let mut runs = Vec::new();
+    for clip in ldb_disc::rip::distinct_clips(plan) {
+        let placed = clips
+            .get(&clip)
+            .ok_or_else(|| "no clip information file".to_string())
+            .and_then(|c| clock.follow(c));
+        runs.push(placed.map_err(|e| {
+            CliError::Failed(format!("{clip}.m2ts cannot be placed in the title: {e}"))
+        })?);
+    }
+
     // -- 2. the muxer, reading from a pipe ---------------------------------
     let mut child = ldb_disc::rip::spawn_streaming_mux(output, meta, seconds, &out_tracks)
         .map_err(CliError::Failed)?;
@@ -1369,28 +1409,37 @@ fn rip_title_streamed<S: ldb_udf::SectorSource>(
     // "how far along is this rip".
     let distinct = ldb_disc::rip::distinct_clips(plan);
     let title_total = ldb_disc::rip::title_bytes(vol, &distinct);
+    let mut runs = runs.into_iter();
     for (clip, _, _) in plan {
         if fed.contains(clip) {
             continue;
         }
         fed.push(clip.clone());
         let path = format!("/BDMV/STREAM/{clip}.m2ts");
-        let total = vol
-            .resolve(&path)
-            .map(|e| e.information_length)
-            .unwrap_or(0);
-        let mut bar = ldb_disc::rip::Bar::reading(format!("{clip}.m2ts"), total, family).within(
-            ldb_disc::rip::Whole {
+        let (total, extents) = size_and_place(vol, &path);
+        let mut bar = ldb_disc::rip::Bar::reading(format!("{clip}.m2ts"), total, family)
+            .over(extents)
+            .within(ldb_disc::rip::Whole {
                 done_before: bytes,
                 total: title_total,
                 index: fed.len(),
                 count: distinct.len(),
-            },
-        );
+            });
         let label = format!("{clip}.m2ts -> muxer");
+        let mut timed =
+            ldb_disc::retime::Retimer::new(&mut stdin, runs.next().unwrap_or_default());
         let got =
-            ldb_disc::extract::to_writer(vol, &path, &mut stdin, &label, keys, None, |d, _| {
+            ldb_disc::extract::to_writer(vol, &path, &mut timed, &label, keys, None, |d, _| {
                 bar.set(d)
+            })
+            .and_then(|g| timed.finish().map(|()| g).map_err(|e| format!("{label}: {e}")))
+            // Every clip, not only the probed first one: noise from a later clip
+            // muxes without complaint and is found by whoever watches it.
+            .and_then(|g| match &g.payload {
+                ldb_disc::extract::Payload::Encrypted { why } => {
+                    Err(format!("{clip}.m2ts is still ciphertext ({why})"))
+                }
+                _ => Ok(g),
             });
         bar.finish();
         match got {
@@ -1859,6 +1908,7 @@ fn rip_dvd<S: ldb_udf::SectorSource>(
                 in_time: 0,
                 out_time: 0,
                 whole: true,
+                one_clock: false,
                 payload: ldb_disc::extract::Payload::Plain,
             };
             // The IFO's own track table, joined to what the VOB really

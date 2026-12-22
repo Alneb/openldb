@@ -45,7 +45,7 @@ pub use tag::{
     check_tag, crc_itu_t, decode_dstring, decode_dstring_field, parse_tag, tag_name, Tag,
     FILE_TYPE_DIRECTORY, FILE_TYPE_REGULAR, FILE_TYPE_STREAM_DIRECTORY, FILE_TYPE_SYMLINK,
 };
-pub use volume::{UdfVolume, VolumeInfo};
+pub use volume::{sectors_between, DiscExtent, UdfVolume, VolumeInfo};
 /// What kind of failure a sector source hit, as far as it could tell.
 ///
 /// # Why `ldb-udf` owns this and not `ldb-mmc`

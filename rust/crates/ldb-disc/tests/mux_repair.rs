@@ -111,6 +111,7 @@ fn mux_one(source: &Path, out: &Path) -> Result<String, String> {
         in_time: 0,
         out_time: 0,
         whole: true,
+        one_clock: true,
         payload: ldb_disc::extract::Payload::Plain,
     };
     ldb_disc::rip::mux(std::slice::from_ref(&seg), None, out, 2.0, &[])
@@ -268,26 +269,25 @@ fn a_healthy_file_keeps_the_timestamps_it_came_with() {
     let out = std::env::temp_dir().join(format!("ldb-repair-healthy-{}.mkv", std::process::id()));
     mux_one(&src, &out).expect("the mux");
 
-    // SORTED and shifted to start at zero, and both steps are necessary:
+    // In PACKET order, and only shifted to start at zero (`-avoid_negative_ts`
+    // is the muxer's doing, not the repair's).
     //
-    // * ffprobe walks an MPEG-TS in DECODE order and a Matroska in
-    //   PRESENTATION order, so with B-frames the two lists hold the same
-    //   instants in different sequences. Comparing them as written measures
-    //   the container's packet order, not the filter's behaviour -- which is
-    //   exactly the wrong answer this test returned when it was first written.
-    // * `-avoid_negative_ts` shifts the whole stream so it starts at zero.
-    //   That is the muxer's doing and not the repair's.
-    //
-    // What is left after both is the thing that must not move: the set of
-    // instants a frame is shown at, relative to the first of them.
-    let normalise = |mut v: Vec<i64>| -> Vec<i64> {
-        v.sort_unstable();
-        let base = v.first().copied().unwrap_or(0);
+    // This used to SORT both lists, on the belief that ffprobe walks a Matroska
+    // in presentation order. It does not: both containers are walked in decode
+    // order. What the sort was hiding is the repair giving every B-frame its
+    // DECODE time as its display time -- the same set of instants, attached to
+    // the wrong pictures. Found on a real disc by a full decode (2026-12-22).
+    let normalise = |v: Vec<i64>| -> Vec<i64> {
+        let base = v.iter().copied().min().unwrap_or(0);
         v.into_iter().map(|x| x - base).collect()
     };
     let before = normalise(pts(&src));
     let after = normalise(pts(&out));
     assert_eq!(before.len(), after.len(), "a frame was lost or invented");
+    assert!(
+        before.windows(2).any(|w| w[1] < w[0]),
+        "the fixture has no B-frames, so it cannot show a lost display order"
+    );
     assert_eq!(
         before, after,
         "the repair moved a healthy file's presentation times"
@@ -382,6 +382,7 @@ fn the_other_muxer_labels_the_same_tracks_the_same_way() {
         in_time: 0,
         out_time: 0,
         whole: true,
+        one_clock: true,
         payload: ldb_disc::extract::Payload::Plain,
     };
     let out = std::env::temp_dir().join(format!("ldb-alt-{}.mkv", std::process::id()));
@@ -500,6 +501,7 @@ fn a_two_segment_title_maps_its_tracks_instead_of_refusing() {
         in_time: 0,
         out_time: 0,
         whole: true,
+        one_clock: true,
         payload: ldb_disc::extract::Payload::Plain,
     };
     // Deliberately AUDIO FIRST: the disc's order, not the container's, is what
@@ -734,6 +736,7 @@ fn the_rip_discards_its_intermediates() {
         in_time: 0,
         out_time: 0,
         whole: true,
+        one_clock: true,
         payload: ldb_disc::extract::Payload::Decrypted {
             source: "the test".into(),
             tail: 0,
@@ -747,4 +750,104 @@ fn the_rip_discards_its_intermediates() {
     );
     assert!(output.exists(), "the output file is left for its own owner");
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+// ---------------------------------------------------------------------------
+// Display times, packet by packet
+// ---------------------------------------------------------------------------
+
+/// Display times of one kind of stream in packet order, from its earliest, in ms.
+fn shown(file: &Path, kind: &str) -> Vec<i64> {
+    let out = std::process::Command::new("ffprobe")
+        .args(["-v", "error", "-select_streams", kind])
+        .args(["-show_entries", "packet=pts_time", "-of", "csv=p=0"])
+        .arg(file)
+        .output()
+        .expect("ffprobe");
+    let v: Vec<i64> = String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .filter_map(|l| l.trim().trim_end_matches(',').parse::<f64>().ok())
+        .map(|v| (v * 1000.0).round() as i64)
+        .collect();
+    let base = v.iter().copied().min().unwrap_or(0);
+    v.into_iter().map(|x| x - base).collect()
+}
+
+/// A damaged DTS is repaired without moving the picture it belongs to: ffmpeg's
+/// own correction used to carry that frame half a day away.
+#[test]
+fn a_damaged_clip_shows_every_frame_when_the_disc_says() {
+    if !have_ffmpeg() {
+        return;
+    }
+    let src = fixture("backwards-dts.ts");
+    let out = std::env::temp_dir().join(format!("ldb-repair-shown-{}.mkv", std::process::id()));
+    mux_one(&src, &out).expect("the mux");
+    for kind in ["v", "a"] {
+        let (want, got) = (shown(&src, kind), shown(&out, kind));
+        assert_eq!(want.len(), got.len(), "{kind}: a packet was lost");
+        // A Matroska time is rounded to 1 ms, and so is each list's start.
+        let moved = want.iter().zip(&got).filter(|(a, b)| (*a - *b).abs() > 2);
+        assert_eq!(moved.count(), 0, "{kind}: {want:?} became {got:?}");
+    }
+    let _ = std::fs::remove_file(&out);
+}
+
+/// Two clips down one pipe play back to back, as the disc lays them out.
+#[test]
+fn piped_clips_follow_each_other_without_a_hole() {
+    use ldb_disc::clpi::{AtcSequence, Clpi, StcSequence};
+    use std::io::Write;
+    if !have_ffmpeg() {
+        return;
+    }
+    // The fixture as a disc holds it: 4 bytes of arrival time before each packet.
+    let ts = std::fs::read(fixture("healthy.ts")).unwrap();
+    let m2ts: Vec<u8> = ts
+        .chunks_exact(188)
+        .flat_map(|p| [0u8; 4].into_iter().chain(p.iter().copied()))
+        .collect();
+    // 50 frames of 40 ms, the first shown at 1.48 s, at 45 kHz.
+    let clip = Clpi {
+        atc_sequences: vec![AtcSequence {
+            spn_start: 0,
+            offset_stc_id: 0,
+            stc: vec![StcSequence {
+                pcr_pid: 0x100,
+                spn_start: 0,
+                presentation_start: 66_600,
+                presentation_end: 66_600 + 90_000,
+            }],
+        }],
+        ..Default::default()
+    };
+    let out = std::env::temp_dir().join(format!("ldb-piped-join-{}.mkv", std::process::id()));
+    let mut child = ldb_disc::rip::spawn_streaming_mux(&out, None, 4.0, &[]).expect("the muxer");
+    let mut stdin = child.stdin.take().unwrap();
+    let mut clock = ldb_disc::retime::TitleClock::default();
+    for _ in 0..2 {
+        let mut w = ldb_disc::retime::Retimer::new(&mut stdin, clock.follow(&clip).unwrap());
+        w.write_all(&m2ts).unwrap();
+        w.finish().unwrap();
+    }
+    drop(stdin);
+    let done = child.wait_with_output().unwrap();
+    assert!(
+        done.status.success(),
+        "{}",
+        String::from_utf8_lossy(&done.stderr)
+    );
+    let got = shown(&out, "v");
+    assert!(
+        got.windows(2).any(|w| w[1] < w[0]),
+        "the display order of B-frames was lost"
+    );
+    let mut order = got.clone();
+    order.sort_unstable();
+    assert_eq!(order.len(), 100, "a frame was lost");
+    assert!(
+        order.windows(2).all(|w| (39..=41).contains(&(w[1] - w[0]))),
+        "frames are not 40 ms apart across the join: {order:?}"
+    );
+    let _ = std::fs::remove_file(&out);
 }

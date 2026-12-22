@@ -39,6 +39,33 @@ pub struct VolumeInfo {
     pub notes: Vec<String>,
 }
 
+/// One run of a file on the disc: see [`UdfVolume::extents`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DiscExtent {
+    /// Where in the file it starts, in bytes.
+    pub offset: u64,
+    pub bytes: u64,
+    pub first_sector: u64,
+    pub sector_size: u64,
+}
+
+/// The disc sectors holding bytes `from..to` of a file, as `(first, count)`.
+pub fn sectors_between(extents: &[DiscExtent], from: u64, to: u64) -> Vec<(u64, u64)> {
+    extents
+        .iter()
+        .filter_map(|e| {
+            let start = from.max(e.offset);
+            let end = to.min(e.offset.saturating_add(e.bytes));
+            if start >= end || e.sector_size == 0 {
+                return None;
+            }
+            let first = (start - e.offset) / e.sector_size;
+            let stop = (end - e.offset).div_ceil(e.sector_size);
+            Some((e.first_sector + first, stop - first))
+        })
+        .collect()
+}
+
 /// An opened UDF volume.
 pub struct UdfVolume<S: SectorSource> {
     source: CachedSectors<S>,
@@ -350,6 +377,49 @@ impl<S: SectorSource> UdfVolume<S> {
         self.partitions
             .get(usize::from(ref_))
             .and_then(|p| p.to_lba(block))
+    }
+
+    /// Where a file's bytes lie on the disc, for showing it; reading goes
+    /// through [`Self::read_entry_data`], which is the authority.
+    ///
+    /// Best effort by design: holes, extents behind a continuation descriptor
+    /// and extents the partition map does not lay out in one run are left out
+    /// rather than guessed.
+    pub fn extents(&self, entry: &FileEntry) -> Vec<DiscExtent> {
+        let bs = self.info.block_size as u64;
+        let mut at = 0u64;
+        let mut out = Vec::new();
+        if entry.ad_type == AdType::Inline || bs == 0 {
+            return out;
+        }
+        for ad in &entry.ads {
+            if ad.kind == ExtentKind::NextExtent {
+                break;
+            }
+            let bytes = u64::from(ad.length);
+            let sectors = bytes.div_ceil(bs);
+            if ad.recorded() && sectors > 0 {
+                let last = u32::try_from(sectors - 1)
+                    .ok()
+                    .and_then(|n| ad.block.checked_add(n));
+                let ends = (
+                    self.to_lba(ad.partition, ad.block),
+                    last.and_then(|b| self.to_lba(ad.partition, b)),
+                );
+                if let (Some(first), Some(last)) = ends {
+                    if last.checked_sub(first) == Some(sectors - 1) {
+                        out.push(DiscExtent {
+                            offset: at,
+                            bytes,
+                            first_sector: first,
+                            sector_size: bs,
+                        });
+                    }
+                }
+            }
+            at = at.saturating_add(bytes);
+        }
+        out
     }
 
     /// Read the File Entry an allocation descriptor points at.
@@ -681,4 +751,35 @@ fn physical(
         length,
         sparable,
     })
+}
+
+#[cfg(test)]
+mod extent_tests {
+    use super::*;
+
+    #[test]
+    fn a_files_bytes_are_found_where_the_disc_keeps_them() {
+        let data = vec![7u8; 5000];
+        let image = crate::testimage::build(&[("A.BIN", &data)]);
+        let mut vol = UdfVolume::open(crate::BytesSectors::new(image.clone())).unwrap();
+        let entry = vol.resolve("/A.BIN").unwrap();
+        let ext = vol.extents(&entry);
+        let runs = sectors_between(&ext, 0, 5000);
+        assert_eq!(runs.iter().map(|r| r.1).sum::<u64>(), 3);
+        let first = runs[0].0 as usize * 2048;
+        assert_eq!(image[first..first + 2048], data[..2048]);
+    }
+
+    #[test]
+    fn a_read_across_two_extents_gives_both_runs() {
+        let e = |offset, first_sector| DiscExtent {
+            offset,
+            bytes: 4096,
+            first_sector,
+            sector_size: 2048,
+        };
+        let ext = [e(0, 100), e(4096, 900)];
+        assert_eq!(sectors_between(&ext, 2048, 6144), [(101, 1), (900, 1)]);
+        assert_eq!(sectors_between(&ext, 4096, 4096), []);
+    }
 }

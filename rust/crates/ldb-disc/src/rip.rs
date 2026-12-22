@@ -163,19 +163,37 @@ pub const PROBER: &str = "ffprobe";
 
 /// The bitstream filter that repairs a non-monotonic decode timestamp.
 ///
-/// `max(DTS, PREV_OUTDTS+1)` is a **no-op on healthy input**: where DTS already
-/// increases, `DTS > PREV_OUTDTS` and `max` returns DTS unchanged. It engages
-/// only where a packet's DTS has gone backwards, and then it moves it to one
-/// tick past its predecessor -- the smallest change that satisfies Matroska.
-///
 /// It is a *bitstream* filter and not a filtergraph, which is the whole reason
 /// it is acceptable in a ripper: a bsf rewrites packet metadata and passes the
 /// coded payload through untouched, so applying it leaves a stream COPY a copy.
 /// See this module's header for the NAL-by-NAL proof on a clip that needed it.
 ///
-/// The comma is escaped because ffmpeg parses `,` as its own filter-chain
+/// * **DTS**: kept where it is legal (not after its own PTS) and increasing, else
+///   one tick past its predecessor.
+/// * **PTS**: kept. It has to be spelled out: given only `dts=`, the filter
+///   writes the new DTS into the PTS too, so every B-frame is displayed at its
+///   decode time. Every ffmpeg mux before 2026-12-22 has that fault. It moves
+///   only when it would fall behind a DTS already written.
+///
+/// Both are no-ops on healthy input. For timestamps on ONE clock, together with
+/// `-copyts`: without it ffmpeg "corrects" a jump before this filter runs, by
+/// moving the packet's good PTS along with its bad DTS.
+///
+/// The commas are escaped because ffmpeg parses `,` as its own filter-chain
 /// separator inside a bsf specification.
-pub const TS_REPAIR: &str = r"setts=dts=max(DTS\,PREV_OUTDTS+1)";
+pub const TS_REPAIR: &str = concat!(
+    r"setts=pts=if(eq(PTS\,NOPTS)\,PTS\,max(PTS\,PREV_OUTDTS+1))",
+    r":dts=if(eq(PTS\,NOPTS)+lte(DTS\,PTS)\,max(DTS\,PREV_OUTDTS+1)\,PREV_OUTDTS+1)"
+);
+
+/// [`TS_REPAIR`] for an input whose clock restarts (a DVD's cells, a clip with
+/// several STC sequences), where ffmpeg's own correction has to stay on. That
+/// correction carries a damaged packet's PTS far away with its DTS, so there the
+/// DTS is the better of the two.
+pub const TS_REPAIR_RESTARTS: &str = concat!(
+    r"setts=pts=if(eq(PTS\,NOPTS)\,PTS\,max(if(lte(PTS-DTS\,10/TB)\,PTS\,DTS)\,PREV_OUTDTS+1))",
+    r":dts=if(eq(PTS\,NOPTS)+lte(DTS\,PTS)\,max(DTS\,PREV_OUTDTS+1)\,PREV_OUTDTS+1)"
+);
 
 /// One piece of a title: a clip, and the span of it that is played.
 #[derive(Clone, Debug, Serialize)]
@@ -191,6 +209,11 @@ pub struct Segment {
     /// Both reference discs are `true` everywhere. A `false` here is the signal
     /// that this module's simplification has met a disc it does not fit.
     pub whole: bool,
+    /// The file runs on one clock from start to end, so its timestamps are
+    /// believed as they stand. False for a DVD and for a clip whose clock
+    /// restarts: see [`TS_REPAIR_RESTARTS`].
+    #[serde(skip)]
+    pub one_clock: bool,
     /// The payload's honest state — decrypted, plain, or still ciphertext.
     pub payload: crate::extract::Payload,
 }
@@ -358,6 +381,11 @@ pub struct Progress {
     pub segment: Option<(usize, usize)>,
     pub bytes_per_second: Option<f64>,
     pub eta_seconds: Option<u64>,
+    /// `(first sector, count)` on the DISC of what was read since the last
+    /// report, so a program can draw where on the disc the rip has been. Empty
+    /// when the bar does not know (a DVD, the mux).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub read: Vec<(u64, u64)>,
 }
 
 type ProgressSink = Box<dyn Fn(&Progress) + Send + Sync>;
@@ -407,6 +435,10 @@ pub struct Bar {
     /// What `done`/`total` count, for a structured consumer: `bytes`, or
     /// `microseconds` for the mux.
     unit: &'static str,
+    /// Where the file being read lies on the disc, and how much of it the sink
+    /// has been told about.
+    extents: Vec<ldb_udf::DiscExtent>,
+    reported: u64,
 }
 
 /// One read's place in a multi-segment title.
@@ -447,6 +479,8 @@ impl Bar {
             family,
             whole: None,
             unit: "bytes",
+            extents: Vec::new(),
+            reported: 0,
         }
     }
 
@@ -470,6 +504,14 @@ impl Bar {
         self
     }
 
+    /// Say where on the disc the file being read lies, from
+    /// [`ldb_udf::UdfVolume::extents`].
+    #[must_use]
+    pub fn over(mut self, extents: Vec<ldb_udf::DiscExtent>) -> Bar {
+        self.extents = extents;
+        self
+    }
+
     /// Say what `done`/`total` count, when it is not bytes.
     #[must_use]
     pub fn unit(mut self, unit: &'static str) -> Bar {
@@ -485,7 +527,10 @@ impl Bar {
                 return;
             }
             self.last = std::time::Instant::now();
-            sink(&self.progress(done));
+            let mut p = self.progress(done);
+            p.read = ldb_udf::sectors_between(&self.extents, self.reported, done);
+            self.reported = done;
+            sink(&p);
             return;
         }
         if !self.tty || self.total == 0 {
@@ -590,6 +635,7 @@ impl Bar {
             bytes_per_second: (self.unit == "bytes" && elapsed > 0.0)
                 .then(|| done as f64 / elapsed),
             eta_seconds: self.eta_secs(done),
+            read: Vec::new(),
         }
     }
 
@@ -1488,7 +1534,8 @@ pub fn disposition(t: &OutTrack) -> String {
 /// # Why this is ONE input and not a concat list
 ///
 /// MPEG-TS concatenates at the byte level — that is what makes a segmented
-/// title legal to feed as a single stream. And it has a second benefit that
+/// title legal to feed as a single stream -- once every clip is on the title's
+/// own clock, which is the caller's job: see [`crate::retime`]. And it has a second benefit that
 /// pays back a bug fixed earlier today: the concat DEMUXER discards stream ids,
 /// which is why the file path has to map by index. A single piped input keeps
 /// them, so `-map 0:i:<pid>` works here and the disc's own order is expressed
@@ -1519,6 +1566,7 @@ pub fn spawn_streaming_mux(
     // `whole_file_window` but expressed in time because the size is unknown.
     cmd.arg("-probesize").arg("100000000");
     cmd.arg("-analyzeduration").arg("10000000000");
+    cmd.arg("-copyts");
     cmd.arg("-f").arg("mpegts");
     cmd.arg("-i").arg("pipe:0");
     // The chapter marks, as a SECOND input -- input 1, exactly as the file
@@ -1674,6 +1722,11 @@ pub fn mux(
     // after that point can remove it. The name is random; the caller cannot
     // reconstruct it from `output`.
     let mut concat_list: Option<PathBuf> = None;
+    // The concat demuxer puts its parts on one clock itself.
+    let one_clock = segments.len() > 1 || segments[0].one_clock;
+    if one_clock {
+        cmd.arg("-copyts");
+    }
     if segments.len() == 1 {
         // The same whole-file window the prober used. It has to be BOTH: the
         // prober only decides what we ask for, and if ffmpeg's own demuxer
@@ -1784,7 +1837,11 @@ pub fn mux(
     // nothing about it is particular to video, and a filter that is a no-op on
     // healthy input costs nothing to apply where it is not needed. Shape, not a
     // list of known-bad clips.
-    cmd.arg("-bsf").arg(TS_REPAIR);
+    cmd.arg("-bsf").arg(if one_clock {
+        TS_REPAIR
+    } else {
+        TS_REPAIR_RESTARTS
+    });
     cmd.arg("-avoid_negative_ts").arg("make_zero");
 
     label_tracks(&mut cmd, tracks);

@@ -38,7 +38,8 @@ is in [REFACTOR-rust-port.md](REFACTOR-rust-port.md).
   and may emit one result line per stage (for example `ldb-sdf/build/1`), so a
   caller must not assume exactly one result line from that command. A single
   command such as `openldb titles` emits exactly one.
-- **stderr**: human narration (`[tag] message` lines). Safe to log; not a
+- **stderr**: human narration (`[tag] message` lines). Safe to log: a rip, extract
+  or dump names the key route, never a key. Not a
   contract. The optional terminal progress bar is drawn only when stderr is a
   terminal, and never in `--json` mode.
 - **Progress** during a rip, before the result, at most one line a second (plus
@@ -47,11 +48,14 @@ is in [REFACTOR-rust-port.md](REFACTOR-rust-port.md).
   ```json
   {"type":"progress","label":"00055.m2ts","unit":"bytes","done":123456,
    "total":987654,"fraction":0.13,"segment":[2,3],
-   "bytes_per_second":24117248.0,"eta_seconds":36}
+   "bytes_per_second":24117248.0,"eta_seconds":36,
+   "read":[[4821504,11776]]}
   ```
 
   `done`/`total`/`fraction` cover the whole title on a multi-clip title;
-  `segment` is `[index, count]` of the clip being read; the mux reports
+  `segment` is `[index, count]` of the clip being read, counted from 1; `read`
+  is the disc sectors read since the last line, as `[first, count]` (left out
+  when unknown: a DVD, the mux); the mux reports
   `"unit":"microseconds"`. Ignore any `type` you do not know.
 - A disc command's result also carries the shared context: `backend` (for
   example `sgio:/dev/sg3` or `replay`), `dataset` (`path`, `kind`, `origin`,
