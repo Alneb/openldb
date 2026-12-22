@@ -372,6 +372,17 @@ impl Session {
             // the one thing guaranteed to keep it loading.
             if r.bytes == 0 {
                 std::thread::sleep(Duration::from_millis(10));
+            } else if let Some(mbps) = std::env::var("LDB_READ_MBPS")
+                .ok()
+                .and_then(|s| s.parse::<f64>().ok())
+                .filter(|m| *m > 0.0)
+            {
+                // A disc is read at the rate it is presented, not at disk
+                // speed: without a decoder this loop would otherwise race
+                // through the title and the BD-J app would see a timeline that
+                // never happened. Pacing is the minimum honest stand-in.
+                let secs = r.bytes as f64 / (mbps * 1_000_000.0);
+                std::thread::sleep(Duration::from_secs_f64(secs));
             }
             // Checked after the read, not before it: the frame and the MENU
             // event that opened it arrive together, and stopping between them
